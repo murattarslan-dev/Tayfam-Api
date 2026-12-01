@@ -63,6 +63,9 @@ type Querier interface {
 	AdminDeleteQuestion(ctx context.Context, arg AdminDeleteQuestionParams) (int64, error)
 	// 72 saat beklemeden soft delete; 30 gün sonra mevcut iş kalıcı siler.
 	AdminDeleteTayfa(ctx context.Context, arg AdminDeleteTayfaParams) (int64, error)
+	// Garaj aracı işaretinin kararı denetim kaydında aracın sahibini hedef
+	// gösterir (identity'nin hedef türleri arasında araç yoktur).
+	AdminGarageVehicleOwner(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// Şikâyet edilen öğe, yalnızca o öğe. Konum ve oy alanları seçilmez.
 	AdminGetAnnouncement(ctx context.Context, arg AdminGetAnnouncementParams) (AdminGetAnnouncementRow, error)
 	AdminGetAnswer(ctx context.Context, arg AdminGetAnswerParams) (AdminGetAnswerRow, error)
@@ -118,9 +121,10 @@ type Querier interface {
 	// Platform paneli
 	AdminListDiscoverQueue(ctx context.Context, since pgtype.Timestamptz) ([]AdminListDiscoverQueueRow, error)
 	AdminListJobRuns(ctx context.Context) ([]JobRun, error)
-	// Açık işaretler, eskiden yeniye, en fazla 200. Hedefin güncel metni
-	// gösterilir; silinmiş (henüz kalıcı silinmemiş) hedef de listelenir ki
-	// işaret kapatılabilsin.
+	// Açık işaretler, eskiden yeniye, en fazla 200. Tayfa ve etkinlik
+	// hedeflerinin güncel metni burada; diğer türlerin metni
+	// AdminModerationTargetTexts ile okunur. Silinmiş (henüz kalıcı
+	// silinmemiş) hedef de listelenir ki işaret kapatılabilsin.
 	AdminListModerationFlags(ctx context.Context) ([]AdminListModerationFlagsRow, error)
 	// Panel.
 	AdminListModerationTerms(ctx context.Context) ([]ModerationTerm, error)
@@ -147,6 +151,10 @@ type Querier interface {
 	AdminLockTayfa(ctx context.Context, id pgtype.UUID) (AdminLockTayfaRow, error)
 	AdminLockTayfaDiscover(ctx context.Context, tayfaID pgtype.UUID) (string, error)
 	AdminMemberRole(ctx context.Context, arg AdminMemberRoleParams) (AdminMemberRoleRow, error)
+	// İkinci aşamanın hedef türlerinin güncel metni (ADR-0047 ek): hedef
+	// başına alan alan bir satır. Satırı olmayan hedef kalıcı silinmiştir.
+	// `deleted`: hedef silinmiş ya da geri çekilmiş (metni boşalmış olabilir).
+	AdminModerationTargetTexts(ctx context.Context, arg AdminModerationTargetTextsParams) ([]AdminModerationTargetTextsRow, error)
 	AdminRejectDiscover(ctx context.Context, arg AdminRejectDiscoverParams) (int64, error)
 	// Platform yönetim paneli (issue #104 2. aşama, ADR-0008). Yalnızca
 	// internal/core/app/admin kullanır; her çağrıdan önce admin token'ı ve
@@ -2003,7 +2011,9 @@ type Querier interface {
 	// Kişi başına bir oy; yeniden vermek öncekinin yerine geçer.
 	UpsertEventVote(ctx context.Context, arg UpsertEventVoteParams) error
 	// Yeni eşleşme hedefin açık işaretine eklenir; açık işaret yoksa yenisi
-	// açılır. Kategoriler sıralı ve tekildir.
+	// açılır. Kategoriler sıralı ve tekildir. Hedef türü ve kimliği
+	// (target_type, target_id) işareti tanımlar; tayfa ve etkinlik bağlamdır
+	// (garaj aracında tayfa yoktur).
 	UpsertModerationFlag(ctx context.Context, arg UpsertModerationFlagParams) error
 	// Alarm gittiyse değişmez (0 satır).
 	UpsertSafetyContact(ctx context.Context, arg UpsertSafetyContactParams) (int64, error)

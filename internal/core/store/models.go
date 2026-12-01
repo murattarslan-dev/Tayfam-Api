@@ -816,6 +816,7 @@ type ModerationFlag struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	DecidedAt  pgtype.Timestamptz
+	TargetType string
 }
 
 type ModerationTerm struct {

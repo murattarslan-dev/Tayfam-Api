@@ -68,9 +68,13 @@ const (
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item and the title and
-// description of an event the term check flagged (ListModerationFlags,
-// ADR-0047). Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -205,10 +209,15 @@ type AdminServiceClient interface {
 	// ListModerationFlags lists the open flags, oldest first, at most 200,
 	// with the target's current text, the categories that matched and the
 	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
 	ListModerationFlags(ctx context.Context, in *ListModerationFlagsRequest, opts ...grpc.CallOption) (*ListModerationFlagsResponse, error)
 	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
 	// ACTIONED (the administrator acted, for example suspended the tayfa).
-	// Either way the target shows in Keşfet again if the listing rules hold.
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
 	//
 	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
 	// "decision"), ERROR_REASON_REASON_REQUIRED,
@@ -541,9 +550,13 @@ func (c *adminServiceClient) DecideModerationFlag(ctx context.Context, in *Decid
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item and the title and
-// description of an event the term check flagged (ListModerationFlags,
-// ADR-0047). Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -678,10 +691,15 @@ type AdminServiceServer interface {
 	// ListModerationFlags lists the open flags, oldest first, at most 200,
 	// with the target's current text, the categories that matched and the
 	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
 	ListModerationFlags(context.Context, *ListModerationFlagsRequest) (*ListModerationFlagsResponse, error)
 	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
 	// ACTIONED (the administrator acted, for example suspended the tayfa).
-	// Either way the target shows in Keşfet again if the listing rules hold.
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
 	//
 	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
 	// "decision"), ERROR_REASON_REASON_REQUIRED,

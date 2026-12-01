@@ -810,3 +810,28 @@ func TestQueueTurnNotification(t *testing.T) {
 		})
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): an item whose
+// name or note matches a term is added with an open flag in its tayfa; an
+// edit flags only what changed.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, owner := e.newTayfa(t)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	open := func(item id.ID) int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = 'library_item' AND target_id = $1 AND tayfa_id = $2 AND status = 'open'`, item.PG(), tf.PG())
+	}
+	it, err := e.svc.Create(ctx, owner, tf, library.Input{Kind: library.KindTool, Name: "Sıkacak", Note: "Portakal için"}, id.New().String())
+	must(t, err)
+	plain := e.add(t, owner, tf, library.KindTool, "Matkap")
+	if open(it.ID) != 1 || open(plain.ID) != 0 {
+		t.Fatalf("işaretler: %d %d", open(it.ID), open(plain.ID))
+	}
+	e.exec(t, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, it.ID.PG())
+	_, err = e.svc.Update(ctx, owner, tf, it.ID, library.Input{Name: "Meyve sıkacağı", Note: "Portakal için"})
+	must(t, err)
+	if n := open(it.ID); n != 0 {
+		t.Fatalf("değişmeyen not yeniden işaretlendi: %d", n)
+	}
+}

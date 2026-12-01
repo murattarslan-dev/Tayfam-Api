@@ -21,6 +21,19 @@ func (f *fakeCore) ListModerationFlags(ctx context.Context, _ *corev1.ListModera
 		FlagId: termID, TayfaId: tayfaID, EventId: termID, TayfaName: f.tayfaName,
 		EventTitle: "Portakal toplama", Categories: []corev1.ModerationCategory{corev1.ModerationCategory_MODERATION_CATEGORY_GAMBLING},
 		MatchedTerms: []string{"portakal"}, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
+		TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT, TargetId: termID,
+		Texts: []*corev1.ModerationText{{Field: "title", Text: "Portakal toplama"}},
+	}, {
+		// A garage vehicle: no tayfa, its owner instead (ADR-0047 "Ek:
+		// ikinci aşama").
+		FlagId: termID, TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_GARAGE_VEHICLE, TargetId: termID, UserId: tayfaID,
+		Categories:   []corev1.ModerationCategory{corev1.ModerationCategory_MODERATION_CATEGORY_OTHER},
+		Texts:        []*corev1.ModerationText{{Field: "make", Text: "Anadol"}, {Field: "note", Text: "Portakal rengi araba"}},
+		MatchedTerms: []string{"portakal"}, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
+	}, {
+		// A purged target.
+		FlagId: termID, TayfaId: tayfaID, TayfaName: f.tayfaName, TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_QUESTION,
+		TargetId: termID, TargetDeleted: true, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
 	}}}, f.err["ListModerationFlags"]
 }
 
@@ -60,7 +73,8 @@ func TestModerationPage(t *testing.T) {
 	e := setup(t)
 	w := e.do(e.page("/moderasyon"))
 	body := w.Body.String()
-	for _, want := range []string{"Portakal toplama", "Kumar/bahis", "<code>portakal</code>", "İçinde geçen", "Silah", "Kelime filtresi"} {
+	for _, want := range []string{"Portakal toplama", "Kumar/bahis", "<code>portakal</code>", "İçinde geçen", "Silah", "Kelime filtresi",
+		"Garaj aracı", "<dt>Marka</dt><dd>Anadol</dd>", "Portakal rengi araba", `href="/kullanicilar/` + tayfaID + `"`, "Soru", "içerik artık yok"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sayfada %q yok", want)
 		}

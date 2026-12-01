@@ -578,3 +578,21 @@ func TestGuestAccountDeletionAndExport(t *testing.T) {
 		t.Errorf("diğer misafir %d", n)
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"; ADR-0037 §6): a
+// nickname that matches a term is added (never refused) with an open flag
+// of its event and tayfa.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, admin := e.newTayfa(t)
+	ev := e.newEvent(t, tf, admin, gameType)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	got, err := e.guests.Add(ctx, ref(admin, tf, ev.ID), guest.Input{Nickname: "Portakal Ali"})
+	must(t, err)
+	g := lastGuest(got)
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags
+		WHERE target_type = 'event_guest' AND target_id = $1 AND event_id = $2 AND tayfa_id = $3 AND status = 'open'`,
+		g.ID.PG(), ev.ID.PG(), tf.PG()); n != 1 {
+		t.Fatalf("takma ad işaretlenmedi: %d", n)
+	}
+}
