@@ -1484,3 +1484,33 @@ func TestNoAgeSignalToStaff(t *testing.T) {
 		}
 	}
 }
+
+// TestModerationFlagHides (issue #372, ADR-0047): an open term flag on the
+// event, or on its tayfa, keeps the event out of Keşfet until the panel
+// closes the flag.
+func TestModerationFlagHides(t *testing.T) {
+	e := setup(t)
+	sc := e.scenario(t)
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("işaretsiz öğe: %d", len(items))
+	}
+	flag := id.New()
+	e.seedExec(t, `INSERT INTO moderation_flags (id, tayfa_id, event_id, categories) VALUES ($1, $2, $3, ARRAY['other'])`,
+		flag.PG(), sc.tf.PG(), sc.ev.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 0 {
+		t.Fatalf("işaretli etkinlik Keşfet'te: %+v", items)
+	}
+	e.seedExec(t, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE id = $1`, flag.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("kapanan işaretten sonra öğe: %d", len(items))
+	}
+	tayfaFlag := id.New()
+	e.seedExec(t, `INSERT INTO moderation_flags (id, tayfa_id, categories) VALUES ($1, $2, ARRAY['gambling'])`, tayfaFlag.PG(), sc.tf.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 0 {
+		t.Fatalf("tayfası işaretli etkinlik Keşfet'te: %+v", items)
+	}
+	e.seedExec(t, `UPDATE moderation_flags SET status = 'actioned', decided_at = now() WHERE id = $1`, tayfaFlag.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("kapanan tayfa işaretinden sonra öğe: %d", len(items))
+	}
+}

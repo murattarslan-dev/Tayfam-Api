@@ -66,6 +66,7 @@ DECLARE
     'friend_suggestions', 'friendships', 'garage_tayfa_visibility',
     'garage_vehicles', 'invitation_outcomes', 'invites', 'library_items',
     'library_loans', 'library_queue', 'materials', 'memberships',
+    'moderation_flags',
     'now_notification_counters', 'poll_options', 'poll_votes', 'polls',
     'question_tags', 'questions', 'reports', 'social_settings', 'tags',
     'tayfa_badges', 'tayfa_daily_items', 'tayfa_daily_state',
@@ -81,6 +82,7 @@ DECLARE
     'catalog_interests', 'catalog_meta', 'catalog_score_presets',
     'catalog_study_tags',  -- katalog (ADR-0024, ADR-0025, ADR-0042)
     'blocked_domains',     -- engelli alan adları (platform kuralı); ekleyen boşalır
+    'moderation_terms',    -- kelime listesi (platform kuralı, #372); kişi tutmaz
     'job_runs',            -- arka plan işlerinin son çalışması; kişisel veri yok
     'domain_events',       -- yalnızca catalog.changed olayları kalır
     'goose_db_version'     -- migration geçmişi

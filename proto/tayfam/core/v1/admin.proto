@@ -21,7 +21,9 @@ import "tayfam/core/v1/tayfa.proto";
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item. Tayfa metadata
+// answers, polls, catches) except the one reported item and the title and
+// description of an event the term check flagged (ListModerationFlags,
+// ADR-0047). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -175,6 +177,45 @@ service AdminService {
   // Errors: ERROR_REASON_VALIDATION (domain: not on the list), and as
   // BlockDomain.
   rpc UnblockDomain(UnblockDomainRequest) returns (UnblockDomainResponse);
+
+  // Metadata term check (issue #372; ADR-0012, ADR-0047). A tayfa's name
+  // and description and an event's title and description are checked
+  // against the term list when they are written. A match never blocks the
+  // write: it opens a flag (one open flag per tayfa or event; a new match
+  // adds its categories) and, until the panel decides, keeps the event, or
+  // every event of a flagged tayfa, out of Keşfet. The term list is never
+  // written to a log or to the platform audit entry (which names the term
+  // ID only), and a flag keeps no copy of the text.
+
+  // ListModerationTerms returns the whole term list, by category.
+  rpc ListModerationTerms(ListModerationTermsRequest) returns (ListModerationTermsResponse);
+  // AddModerationTerm adds a term. It is stored normalized (Turkish lower
+  // case, letters with marks folded, digits written for letters turned into
+  // them, repeated letters reduced): 2–64 characters of a–z and 0–9,
+  // words separated by one space. It applies to texts written from now on.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "term": not a valid term, or
+  // already on the list with this match; "match"; "category"; the problem
+  // in the ErrorInfo metadata), ERROR_REASON_REASON_REQUIRED,
+  // ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc AddModerationTerm(AddModerationTermRequest) returns (AddModerationTermResponse);
+  // RemoveModerationTerm removes a term. Open flags stay open.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "term_id": not on the list), and
+  // as AddModerationTerm.
+  rpc RemoveModerationTerm(RemoveModerationTermRequest) returns (RemoveModerationTermResponse);
+  // ListModerationFlags lists the open flags, oldest first, at most 200,
+  // with the target's current text, the categories that matched and the
+  // terms that match the current text now (none when the text changed since).
+  rpc ListModerationFlags(ListModerationFlagsRequest) returns (ListModerationFlagsResponse);
+  // DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
+  // ACTIONED (the administrator acted, for example suspended the tayfa).
+  // Either way the target shows in Keşfet again if the listing rules hold.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
+  // "decision"), ERROR_REASON_REASON_REQUIRED,
+  // ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc DecideModerationFlag(DecideModerationFlagRequest) returns (DecideModerationFlagResponse);
 }
 
 message AdminTayfaSummary {
@@ -688,3 +729,93 @@ message UnblockDomainRequest {
 }
 
 message UnblockDomainResponse {}
+
+// How a term matches (moderation_terms.match).
+enum ModerationMatch {
+  MODERATION_MATCH_UNSPECIFIED = 0;
+  // A whole word, or for a term of several words the same words in a row.
+  MODERATION_MATCH_WORD = 1;
+  // Anywhere, also inside a word and across spacing and punctuation.
+  MODERATION_MATCH_CONTAINS = 2;
+}
+
+enum ModerationCategory {
+  MODERATION_CATEGORY_UNSPECIFIED = 0;
+  MODERATION_CATEGORY_GAMBLING = 1;
+  MODERATION_CATEGORY_DRUGS = 2;
+  MODERATION_CATEGORY_SEXUAL = 3;
+  MODERATION_CATEGORY_WEAPONS = 4;
+  MODERATION_CATEGORY_OTHER = 5;
+}
+
+enum ModerationDecision {
+  MODERATION_DECISION_UNSPECIFIED = 0;
+  MODERATION_DECISION_CLEARED = 1;
+  MODERATION_DECISION_ACTIONED = 2;
+}
+
+message ModerationTerm {
+  string term_id = 1;
+  // The normalized term.
+  string term = 2;
+  ModerationMatch match = 3;
+  ModerationCategory category = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+message ListModerationTermsRequest {}
+
+message ListModerationTermsResponse {
+  repeated ModerationTerm terms = 1;
+}
+
+message AddModerationTermRequest {
+  string term = 1;
+  ModerationMatch match = 2;
+  ModerationCategory category = 3;
+  string reason = 4;
+}
+
+message AddModerationTermResponse {}
+
+message RemoveModerationTermRequest {
+  string term_id = 1;
+  string reason = 2;
+}
+
+message RemoveModerationTermResponse {}
+
+message ModerationFlag {
+  string flag_id = 1;
+  string tayfa_id = 2;
+  // Empty: the flag is about the tayfa's name and description.
+  string event_id = 3;
+  repeated ModerationCategory categories = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // The last time a match was added.
+  google.protobuf.Timestamp update_time = 6;
+  string tayfa_name = 7;
+  string tayfa_description = 8;
+  bool tayfa_deleted = 9;
+  bool tayfa_suspended = 10;
+  // Set only for an event's flag.
+  string event_title = 11;
+  string event_description = 12;
+  bool event_deleted = 13;
+  // The terms (normalized) that match the current text.
+  repeated string matched_terms = 14;
+}
+
+message ListModerationFlagsRequest {}
+
+message ListModerationFlagsResponse {
+  repeated ModerationFlag flags = 1;
+}
+
+message DecideModerationFlagRequest {
+  string flag_id = 1;
+  ModerationDecision decision = 2;
+  string reason = 3;
+}
+
+message DecideModerationFlagResponse {}

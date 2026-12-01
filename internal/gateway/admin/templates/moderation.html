@@ -1,0 +1,93 @@
+{{define "content"}}
+{{$csrf := .CSRF}}
+<h1>Kelime filtresi</h1>
+<p class="hint">Tayfa adı ve açıklaması, etkinlik başlığı ve açıklaması yazıldığı anda bu listeden geçer. Eşleşme yayını engellemez; kayıt aşağıdaki kuyruğa düşer. İşaret açıkken etkinlik (tayfa işaretliyse tayfanın bütün etkinlikleri) Keşfet'te görünmez. Liste yalnızca bu sayfada görünür: denetim kaydına terimin kendisi değil kimliği yazılır.</p>
+{{template "reauth" .}}
+
+<h2>İnceleme kuyruğu</h2>
+{{if .Data.Flags}}
+{{range .Data.Flags}}
+<div class="card">
+<h3>{{if .EventId}}Etkinlik{{else}}Tayfa{{end}} · <a href="/tayfalar/{{.TayfaId}}">{{.TayfaName}}</a></h3>
+<dl class="meta">
+  <dt>Kategori</dt><dd>{{range .Categories}}<span class="tag danger">{{label .}}</span> {{end}}</dd>
+  <dt>Şu an eşleşen</dt><dd>{{if .MatchedTerms}}{{range .MatchedTerms}}<code>{{.}}</code> {{end}}{{else}}— (metin işaretten sonra değişmiş){{end}}</dd>
+  {{if .EventId}}
+  <dt>Etkinlik başlığı</dt><dd>{{.EventTitle}}{{if .EventDeleted}} <span class="tag">Silindi</span>{{end}}</dd>
+  <dt>Etkinlik açıklaması</dt><dd>{{if .EventDescription}}{{.EventDescription}}{{else}}—{{end}}</dd>
+  {{else}}
+  <dt>Tayfa açıklaması</dt><dd>{{if .TayfaDescription}}{{.TayfaDescription}}{{else}}—{{end}}</dd>
+  {{end}}
+  <dt>Tayfa durumu</dt><dd>{{if .TayfaDeleted}}<span class="tag">Silindi</span>{{else if .TayfaSuspended}}<span class="tag">Askıda</span>{{else}}Etkin{{end}}</dd>
+  <dt>Açıldı</dt><dd>{{ts .CreateTime}}</dd>
+  <dt>Son eşleşme</dt><dd>{{ts .UpdateTime}}</dd>
+</dl>
+<form class="stack" method="post" action="/moderasyon/isaretler/{{.FlagId}}/karar">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <fieldset>
+    <legend>Karar</legend>
+    <label><input type="radio" name="karar" value="sorun-yok" required> Sorun yok</label>
+    <label><input type="radio" name="karar" value="islem-yapildi"> İşlem yapıldı (ör. tayfa askıya alındı)</label>
+  </fieldset>
+  {{template "reason" (print "isaret-" .FlagId)}}
+  <button type="submit">İşareti kapat</button>
+</form>
+</div>
+{{end}}
+{{else}}
+<p>Açık işaret yok.</p>
+{{end}}
+
+<h2>Kelime listesi</h2>
+<p class="hint">Terim kaydedilirken normalleştirilir: küçük harf, Türkçe ve işaretli harfler sadeleşir (ş→s, ğ→g…), harf yerine yazılan rakamlar harfe döner (0→o, 1→i, 3→e, 4→a, 5→s, @→a), tekrarlanan harfler teke iner. <strong>Tam kelime</strong> terimi ayrı bir kelime olarak (harfleri boşlukla ayrılmış yazım dahil) yakalar; <strong>içinde geçen</strong> kelimenin parçası olarak ve noktalama ile bölünmüş yazımda da yakalar ama yanlış pozitifi artırır. Yeni terim yalnızca bundan sonra yazılan metinlere uygulanır.</p>
+<div class="card">
+<h3>Ekle</h3>
+<form class="stack" method="post" action="/moderasyon/terim-ekle" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label for="terim">Terim</label>
+  <input type="text" id="terim" name="terim" required maxlength="200">
+  <label for="eslesme">Eşleşme</label>
+  <select id="eslesme" name="eslesme" required>
+    <option value="kelime">Tam kelime</option>
+    <option value="icinde">İçinde geçen</option>
+  </select>
+  <label for="kategori">Kategori</label>
+  <select id="kategori" name="kategori" required>
+    <option value="kumar">Kumar/bahis</option>
+    <option value="uyusturucu">Uyuşturucu</option>
+    <option value="cinsel">Cinsel amaçlı buluşma/fuhuş</option>
+    <option value="silah">Silah</option>
+    <option value="diger">Diğer</option>
+  </select>
+  {{template "reason" "terim-ekle"}}
+  <button type="submit">Ekle</button>
+</form>
+</div>
+{{if .Data.Terms}}
+<div class="table-wrap"><table>
+<thead><tr><th>Terim</th><th>Eşleşme</th><th>Kategori</th><th>Eklendi</th><th>Çıkar</th></tr></thead>
+<tbody>
+{{range .Data.Terms}}
+<tr>
+  <td><code>{{.Term}}</code></td>
+  <td>{{label .Match}}</td>
+  <td>{{label .Category}}</td>
+  <td>{{ts .CreateTime}}</td>
+  <td>
+    <details>
+      <summary>Çıkar</summary>
+      <form class="stack" method="post" action="/moderasyon/terimler/{{.TermId}}/kaldir">
+        <input type="hidden" name="csrf" value="{{$csrf}}">
+        {{template "reason" (print "terim-" .TermId)}}
+        <button type="submit" class="danger">Listeden çıkar</button>
+      </form>
+    </details>
+  </td>
+</tr>
+{{end}}
+</tbody>
+</table></div>
+{{else}}
+<p>Liste boş. Başlangıç listesini buradan girin.</p>
+{{end}}
+{{end}}

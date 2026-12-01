@@ -157,6 +157,26 @@ func label(v any) string {
 		case identityv1.SanctionType_SANCTION_TYPE_BAN:
 			return "Banlı"
 		}
+	case corev1.ModerationMatch:
+		switch x {
+		case corev1.ModerationMatch_MODERATION_MATCH_WORD:
+			return "Tam kelime"
+		case corev1.ModerationMatch_MODERATION_MATCH_CONTAINS:
+			return "İçinde geçen"
+		}
+	case corev1.ModerationCategory:
+		switch x {
+		case corev1.ModerationCategory_MODERATION_CATEGORY_GAMBLING:
+			return "Kumar/bahis"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_DRUGS:
+			return "Uyuşturucu"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_SEXUAL:
+			return "Cinsel amaçlı buluşma/fuhuş"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_WEAPONS:
+			return "Silah"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_OTHER:
+			return "Diğer"
+		}
 	}
 	return "—"
 }
