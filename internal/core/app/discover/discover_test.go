@@ -1495,7 +1495,7 @@ func TestModerationFlagHides(t *testing.T) {
 		t.Fatalf("işaretsiz öğe: %d", len(items))
 	}
 	flag := id.New()
-	e.seedExec(t, `INSERT INTO moderation_flags (id, tayfa_id, event_id, categories) VALUES ($1, $2, $3, ARRAY['other'])`,
+	e.seedExec(t, `INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, event_id, categories) VALUES ($1, 'event', $3, $2, $3, ARRAY['other'])`,
 		flag.PG(), sc.tf.PG(), sc.ev.PG())
 	if items := e.feed(t, sc.viewer); len(items) != 0 {
 		t.Fatalf("işaretli etkinlik Keşfet'te: %+v", items)
@@ -1505,13 +1505,23 @@ func TestModerationFlagHides(t *testing.T) {
 		t.Fatalf("kapanan işaretten sonra öğe: %d", len(items))
 	}
 	tayfaFlag := id.New()
-	e.seedExec(t, `INSERT INTO moderation_flags (id, tayfa_id, categories) VALUES ($1, $2, ARRAY['gambling'])`, tayfaFlag.PG(), sc.tf.PG())
+	e.seedExec(t, `INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, categories) VALUES ($1, 'tayfa', $2, $2, ARRAY['gambling'])`, tayfaFlag.PG(), sc.tf.PG())
 	if items := e.feed(t, sc.viewer); len(items) != 0 {
 		t.Fatalf("tayfası işaretli etkinlik Keşfet'te: %+v", items)
 	}
 	e.seedExec(t, `UPDATE moderation_flags SET status = 'actioned', decided_at = now() WHERE id = $1`, tayfaFlag.PG())
 	if items := e.feed(t, sc.viewer); len(items) != 1 {
 		t.Fatalf("kapanan tayfa işaretinden sonra öğe: %d", len(items))
+	}
+	// The second stage's flags never touch Keşfet (ADR-0047 "Ek: ikinci
+	// aşama"): neither the home countdown's (whose target is the tayfa's
+	// ID) nor an event item's.
+	e.seedExec(t, `INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, categories) VALUES ($1, 'home_countdown', $2, $2, ARRAY['other'])`,
+		id.New().PG(), sc.tf.PG())
+	e.seedExec(t, `INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, event_id, categories) VALUES ($1, 'event_guest', $2, $3, $4, ARRAY['other'])`,
+		id.New().PG(), id.New().PG(), sc.tf.PG(), sc.ev.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("ikinci aşama işareti Keşfet'i etkiledi: %d", len(items))
 	}
 }
 

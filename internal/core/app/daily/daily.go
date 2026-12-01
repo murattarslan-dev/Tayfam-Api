@@ -52,6 +52,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/localday"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -244,10 +245,12 @@ func daysIn(year int, m time.Month) int {
 	return time.Date(year, m+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-// checkTerms is the one place a daily item meets the abuse term check
-// (ADR-0012). The term list and its check are not in core yet; when they
-// come, the text and the attribution are checked here and nowhere else.
-func checkTerms(...string) error { return nil }
+// checkTerms runs an item's text and attribution written now through the
+// term check (ADR-0012, ADR-0047 "Ek: ikinci aşama"). A match never refuses
+// the write.
+func checkTerms(ctx context.Context, sc *component.TayfaScope, item id.ID, texts ...string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Kind: moderation.TargetDailyItem, ID: item}, sc.Now, texts...)
+}
 
 // clean checks an input; the error names the field.
 func clean(in Input) (Input, error) {
@@ -261,9 +264,6 @@ func clean(in Input) (Input, error) {
 	}
 	if !ValidPin(in.Pin) {
 		return Input{}, apperr.Validation(FieldPin)
-	}
-	if err := checkTerms(body, attr); err != nil {
-		return Input{}, err
 	}
 	out := Input{Body: body, Attribution: attr}
 	if in.Pin != nil {
@@ -463,6 +463,9 @@ func (s *Service) Create(ctx context.Context, user, tayfa id.ID, in Input, clien
 		}); err != nil {
 			return fmt.Errorf("günün içeriği ekleme: %w", err)
 		}
+		if err := checkTerms(ctx, sc, item, c.Body, c.Attribution); err != nil {
+			return err
+		}
 		if err := audit(ctx, sc, AuditCreated, item, map[string]any{"pinned": c.Pin != nil}); err != nil {
 			return err
 		}
@@ -503,6 +506,9 @@ func (s *Service) Update(ctx context.Context, user, tayfa, item id.ID, in Input)
 		}
 		if n != 1 {
 			return apperr.ErrDailyItemNotFound
+		}
+		if err := checkTerms(ctx, sc, item, moderation.Changed(r.Body, c.Body), moderation.Changed(r.Attribution.String, c.Attribution)); err != nil {
+			return err
 		}
 		if err := audit(ctx, sc, AuditUpdated, item, map[string]any{"pinned": c.Pin != nil}); err != nil {
 			return err

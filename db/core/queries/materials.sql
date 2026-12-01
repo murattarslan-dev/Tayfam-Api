@@ -40,7 +40,7 @@ VALUES (@id, @tayfa_id, @author_id, @kind, @title, sqlc.narg(link), sqlc.narg(do
 -- Değiştirilecek materyal, kilitli. `blocked`: bağlantının alan adı engelli
 -- (materyal gizlidir).
 -- name: GetMaterialForUpdate :one
-SELECT m.id, m.author_id, m.kind, m.url AS link, m.domain,
+SELECT m.id, m.author_id, m.kind, m.title, m.url AS link, m.domain,
        m.photo1_upload_id, m.photo2_upload_id, m.photo3_upload_id,
        m.subject_key, m.topic_key, m.deleted_at,
        material_domain_blocked(m.domain)::boolean AS blocked

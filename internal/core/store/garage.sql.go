@@ -151,7 +151,8 @@ func (q *Queries) GetOwnGarageVehicleForEvent(ctx context.Context, arg GetOwnGar
 }
 
 const getOwnGarageVehicleForUpdate = `-- name: GetOwnGarageVehicleForUpdate :one
-SELECT g.id, g.photo1_upload_id, g.photo2_upload_id, g.photo3_upload_id
+SELECT g.id, g.photo1_upload_id, g.photo2_upload_id, g.photo3_upload_id,
+       g.make, g.model, g.color, g.note
 FROM garage_vehicles g
 WHERE g.owner_id = $1 AND g.id = $2 AND g.deleted_at IS NULL
 FOR UPDATE
@@ -167,6 +168,10 @@ type GetOwnGarageVehicleForUpdateRow struct {
 	Photo1UploadID pgtype.UUID
 	Photo2UploadID pgtype.UUID
 	Photo3UploadID pgtype.UUID
+	Make           string
+	Model          pgtype.Text
+	Color          pgtype.Text
+	Note           pgtype.Text
 }
 
 // Sahibinin değiştireceği araç, kilitli.
@@ -178,6 +183,10 @@ func (q *Queries) GetOwnGarageVehicleForUpdate(ctx context.Context, arg GetOwnGa
 		&i.Photo1UploadID,
 		&i.Photo2UploadID,
 		&i.Photo3UploadID,
+		&i.Make,
+		&i.Model,
+		&i.Color,
+		&i.Note,
 	)
 	return i, err
 }

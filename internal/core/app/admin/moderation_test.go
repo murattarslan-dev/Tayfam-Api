@@ -2,12 +2,15 @@ package admin
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/tayfa"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
 
@@ -84,6 +87,8 @@ func TestModerationFlags(t *testing.T) {
 	flags, err := e.svc.ListModerationFlags(ctx, e.claims)
 	must(t, err)
 	if len(flags) != 1 || flags[0].TayfaID != v.ID || flags[0].EventID != (id.ID{}) ||
+		flags[0].TargetType != moderation.TargetTayfa || flags[0].TargetID != v.ID ||
+		!slices.Equal(flags[0].Texts, []ModerationText{{"name", "Portakal Bahçesi"}}) ||
 		!slices.Equal(flags[0].Categories, []string{"other"}) || !slices.Equal(flags[0].MatchedTerms, []string{"portakal"}) ||
 		flags[0].TayfaName != "Portakal Bahçesi" {
 		t.Fatalf("kuyruk = %+v", flags)
@@ -123,5 +128,117 @@ func TestModerationFlags(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM moderation_flags WHERE tayfa_id = $1`, c.tayfa.PG()); n != 0 {
 		t.Fatalf("eşleşmeyen tayfada işaret: %d", n)
+	}
+}
+
+// TestModerationFlagTargets (ADR-0047 "Ek: ikinci aşama"): the queue shows
+// the second stage's targets with their current text, field by field, as
+// for a reported item; a garage vehicle has no tayfa and shows its owner; a
+// purged target is listed without text so it can be closed. Deciding a
+// garage vehicle's flag names its owner in the audit entry.
+func TestModerationFlagTargets(t *testing.T) {
+	e := setup(t)
+	must(t, e.svc.AddModerationTerm(ctx, e.claims, "portakal", "word", "other", reason))
+	c := e.crew(t)
+	q := store.New(e.pool)
+	fixture := func(sql string, args ...any) {
+		t.Helper()
+		_, err := e.super.Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	owner, vehicle, item, gone := id.New(), id.New(), id.New(), id.New()
+	fixture(`INSERT INTO garage_vehicles (id, owner_id, make, note, client_request_id, created_at, updated_at)
+		VALUES ($1, $2, 'Anadol', 'Portakal rengi', gen_random_uuid(), now(), now())`, vehicle.PG(), owner.PG())
+	fixture(`INSERT INTO tayfa_daily_items (id, tayfa_id, body, attribution, position, client_request_id, created_at, updated_at)
+		VALUES ($1, $2, 'Bugün portakal günü', 'Bir üye', 0, gen_random_uuid(), now(), now())`, item.PG(), c.tayfa.PG())
+	fixture(`INSERT INTO tayfa_home_widgets (tayfa_id, widget_key, enabled, position, config, updated_at)
+		VALUES ($1, 'countdown', true, 9, '{"title": "Portakal şenliği", "at": "2027-01-01T00:00:00Z"}', now())
+		ON CONFLICT (tayfa_id, widget_key) DO UPDATE SET config = EXCLUDED.config, enabled = true`, c.tayfa.PG())
+
+	at := e.now
+	for _, x := range []struct {
+		target moderation.Target
+		text   string
+	}{
+		{moderation.Target{Kind: moderation.TargetGarageVehicle, ID: vehicle}, "Portakal rengi"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetDailyItem, ID: item}, "Bugün portakal günü"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetHomeCountdown, ID: c.tayfa}, "Portakal şenliği"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetQuestion, ID: gone}, "portakal?"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetAnswer, ID: id.New()}, "elma"}, // no match
+	} {
+		at = at.Add(time.Second)
+		must(t, moderation.Check(ctx, q, x.target, at, x.text))
+	}
+
+	flags, err := e.svc.ListModerationFlags(ctx, e.claims)
+	must(t, err)
+	if len(flags) != 4 {
+		t.Fatalf("kuyruk = %+v", flags)
+	}
+	g, d, h, p := flags[0], flags[1], flags[2], flags[3]
+	if g.TargetType != moderation.TargetGarageVehicle || g.TargetID != vehicle || g.TayfaID != (id.ID{}) || g.OwnerID != owner ||
+		g.TargetDeleted || !slices.Equal(g.Texts, []ModerationText{{"make", "Anadol"}, {"note", "Portakal rengi"}}) ||
+		!slices.Equal(g.MatchedTerms, []string{"portakal"}) {
+		t.Fatalf("garaj aracı = %+v", g)
+	}
+	if d.TargetType != moderation.TargetDailyItem || d.TayfaID != c.tayfa || d.TayfaName == "" ||
+		!slices.Equal(d.Texts, []ModerationText{{"body", "Bugün portakal günü"}, {"attribution", "Bir üye"}}) {
+		t.Fatalf("günlük = %+v", d)
+	}
+	if h.TargetType != moderation.TargetHomeCountdown || h.TargetID != c.tayfa ||
+		!slices.Equal(h.Texts, []ModerationText{{"title", "Portakal şenliği"}}) {
+		t.Fatalf("geri sayım = %+v", h)
+	}
+	if p.TargetType != moderation.TargetQuestion || !p.TargetDeleted || len(p.Texts) != 0 || len(p.MatchedTerms) != 0 {
+		t.Fatalf("kalıcı silinmiş hedef = %+v", p)
+	}
+
+	must(t, e.svc.DecideModerationFlag(ctx, e.claims, g.ID, FlagActioned, reason))
+	must(t, e.svc.DecideModerationFlag(ctx, e.claims, d.ID, FlagCleared, reason))
+	a := e.audits(t)
+	ga, da := a[len(a)-2], a[len(a)-1]
+	if ga["action"] != ActionFlagActioned || ga["target_type"] != "user" || ga["target_id"] != owner.String() || ga["tayfa_id"] != "" {
+		t.Fatalf("garaj kararı denetim olayı = %v", ga)
+	}
+	if da["action"] != ActionFlagCleared || da["target_type"] != "tayfa" || da["target_id"] != c.tayfa.String() {
+		t.Fatalf("günlük kararı denetim olayı = %v", da)
+	}
+
+	// A purged garage vehicle: the entry has no target.
+	gone2 := id.New()
+	must(t, moderation.Check(ctx, q, moderation.Target{Kind: moderation.TargetGarageVehicle, ID: gone2}, at, "portakal"))
+	flags, err = e.svc.ListModerationFlags(ctx, e.claims)
+	must(t, err)
+	last := flags[len(flags)-1]
+	if last.TargetID != gone2 || !last.TargetDeleted {
+		t.Fatalf("silinmiş araç = %+v", last)
+	}
+	must(t, e.svc.DecideModerationFlag(ctx, e.claims, last.ID, FlagCleared, reason))
+	a = e.audits(t)
+	if m := a[len(a)-1]; m["target_type"] != "" || m["target_id"] != "" {
+		t.Fatalf("hedefsiz denetim olayı = %v", m)
+	}
+}
+
+// TestModerationFlagFields pins what a flag shows the panel: the flagged
+// item's text and nothing else of the tayfa (ADR-0047 "Ek: ikinci aşama").
+// A new field must be added here on purpose.
+func TestModerationFlagFields(t *testing.T) {
+	var fields []string
+	for _, typ := range []reflect.Type{reflect.TypeFor[ModerationFlag](), reflect.TypeFor[ModerationText]()} {
+		for f := range typ.Fields() {
+			fields = append(fields, typ.Name()+"."+f.Name)
+		}
+	}
+	want := []string{
+		"ModerationFlag.ID", "ModerationFlag.TargetType", "ModerationFlag.TargetID", "ModerationFlag.TayfaID", "ModerationFlag.EventID",
+		"ModerationFlag.Categories", "ModerationFlag.CreatedAt", "ModerationFlag.UpdatedAt",
+		"ModerationFlag.TayfaName", "ModerationFlag.TayfaDescription", "ModerationFlag.TayfaDeleted", "ModerationFlag.TayfaSuspended",
+		"ModerationFlag.EventTitle", "ModerationFlag.EventDescription", "ModerationFlag.EventDeleted",
+		"ModerationFlag.Texts", "ModerationFlag.TargetDeleted", "ModerationFlag.OwnerID", "ModerationFlag.MatchedTerms",
+		"ModerationText.Field", "ModerationText.Text",
+	}
+	if !slices.Equal(fields, want) {
+		t.Fatalf("işaretin panele gösterdiği alanlar değişti:\n%v", fields)
 	}
 }

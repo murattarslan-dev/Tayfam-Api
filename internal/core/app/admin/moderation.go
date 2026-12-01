@@ -2,10 +2,12 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
@@ -42,11 +44,19 @@ type ModerationTerm struct {
 	CreatedAt time.Time
 }
 
+// ModerationText is one field of a flagged target's current text.
+type ModerationText struct {
+	Field string
+	Text  string
+}
+
 // ModerationFlag is an open flag with its target's current text.
 type ModerationFlag struct {
 	ID         id.ID
-	TayfaID    id.ID
-	EventID    id.ID // zero: the flag is about the tayfa
+	TargetType string // moderation.Target*
+	TargetID   id.ID
+	TayfaID    id.ID // zero for a garage vehicle
+	EventID    id.ID // set for an event and an event's item
 	Categories []string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -58,6 +68,13 @@ type ModerationFlag struct {
 	EventTitle       string
 	EventDescription string
 	EventDeleted     bool
+	// Texts is the target's current text, field by field (empty fields
+	// left out); TargetDeleted is set when the target is deleted,
+	// withdrawn or gone.
+	Texts         []ModerationText
+	TargetDeleted bool
+	// OwnerID is a garage vehicle's owner.
+	OwnerID id.ID
 	// MatchedTerms are the terms (normalized) that match the current text;
 	// none when the text changed since the flag was opened.
 	MatchedTerms []string
@@ -131,7 +148,9 @@ func (s *Service) RemoveModerationTerm(ctx context.Context, c auth.AdminClaims, 
 	})
 }
 
-// ListModerationFlags lists the open flags, oldest first, at most 200.
+// ListModerationFlags lists the open flags, oldest first, at most 200,
+// each with its target's current text. As for a reported item, the panel
+// sees the flagged item's text only (ADR-0047 "Ek: ikinci aşama").
 func (s *Service) ListModerationFlags(ctx context.Context, c auth.AdminClaims) ([]ModerationFlag, error) {
 	if _, err := s.caller(ctx, c); err != nil {
 		return nil, err
@@ -151,24 +170,116 @@ func (s *Service) ListModerationFlags(ctx context.Context, c auth.AdminClaims) (
 	for i, r := range termRows {
 		terms[i] = moderation.Term{ID: idOf(r.ID), Term: r.Term, Match: r.Match, Category: r.Category}
 	}
+	items, err := s.targetTexts(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ModerationFlag, len(rows))
 	for i, r := range rows {
 		f := ModerationFlag{
-			ID: idOf(r.ID), TayfaID: idOf(r.TayfaID), EventID: idOf(r.EventID), Categories: r.Categories,
+			ID: idOf(r.ID), TargetType: r.TargetType, TargetID: idOf(r.TargetID),
+			TayfaID: idOf(r.TayfaID), EventID: idOf(r.EventID), Categories: r.Categories,
 			CreatedAt: timeOf(r.CreatedAt), UpdatedAt: timeOf(r.UpdatedAt),
-			TayfaName: r.TayfaName, TayfaDescription: r.TayfaDescription.String,
+			TayfaName: r.TayfaName.String, TayfaDescription: r.TayfaDescription.String,
 			TayfaDeleted: r.TayfaDeletedAt.Valid, TayfaSuspended: r.TayfaSuspendedAt.Valid,
+			EventTitle: r.EventTitle.String, EventDescription: r.EventDescription.String,
+			EventDeleted: r.EventDeletedAt.Valid,
 		}
-		texts := []string{f.TayfaName, f.TayfaDescription}
-		if r.EventID.Valid {
-			f.EventTitle, f.EventDescription, f.EventDeleted = r.EventTitle.String, r.EventDescription.String, r.EventDeletedAt.Valid
-			texts = []string{f.EventTitle, f.EventDescription}
+		switch f.TargetType {
+		case moderation.TargetTayfa:
+			f.Texts = texts("name", f.TayfaName, "description", f.TayfaDescription)
+			f.TargetDeleted = f.TayfaDeleted
+		case moderation.TargetEvent:
+			f.Texts = texts("title", f.EventTitle, "description", f.EventDescription)
+			f.TargetDeleted = f.EventDeleted
+		default:
+			it, ok := items[targetKey{f.TargetType, f.TargetID}]
+			f.Texts, f.OwnerID = it.texts, it.owner
+			f.TargetDeleted = !ok || it.deleted
+		}
+		if f.Texts == nil {
+			f.Texts = []ModerationText{}
+		}
+		all := make([]string, len(f.Texts))
+		for j, t := range f.Texts {
+			all[j] = t.Text
 		}
 		f.MatchedTerms = []string{}
-		for _, m := range moderation.Matches(terms, texts...) {
+		for _, m := range moderation.Matches(terms, all...) {
 			f.MatchedTerms = append(f.MatchedTerms, m.Term)
 		}
 		out[i] = f
+	}
+	return out, nil
+}
+
+// texts pairs fields and texts, leaving empty texts out.
+func texts(pairs ...string) []ModerationText {
+	var out []ModerationText
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] != "" {
+			out = append(out, ModerationText{Field: pairs[i], Text: pairs[i+1]})
+		}
+	}
+	return out
+}
+
+type targetKey struct {
+	kind string
+	id   id.ID
+}
+
+type targetItem struct {
+	texts   []ModerationText
+	deleted bool
+	owner   id.ID
+}
+
+// targetTexts reads the current text of the second stage's targets in
+// rows; a target without rows is gone.
+func (s *Service) targetTexts(ctx context.Context, rows []store.AdminListModerationFlagsRow) (map[targetKey]targetItem, error) {
+	var p store.AdminModerationTargetTextsParams
+	lists := map[string]*[]pgtype.UUID{
+		moderation.TargetQuestion:        &p.QuestionIds,
+		moderation.TargetAnswer:          &p.AnswerIds,
+		moderation.TargetLibraryItem:     &p.LibraryItemIds,
+		moderation.TargetMaterial:        &p.MaterialIds,
+		moderation.TargetGarageVehicle:   &p.GarageVehicleIds,
+		moderation.TargetEventGuest:      &p.EventGuestIds,
+		moderation.TargetEventVoteOption: &p.EventVoteOptionIds,
+		moderation.TargetEventQuestion:   &p.EventQuestionIds,
+		moderation.TargetDailyItem:       &p.DailyItemIds,
+		moderation.TargetHomeCountdown:   &p.HomeCountdownIds,
+	}
+	for _, l := range lists {
+		*l = []pgtype.UUID{}
+	}
+	found := false
+	for _, r := range rows {
+		if l, ok := lists[r.TargetType]; ok {
+			*l = append(*l, r.TargetID)
+			found = true
+		}
+	}
+	out := map[targetKey]targetItem{}
+	if !found {
+		return out, nil
+	}
+	trs, err := s.q.AdminModerationTargetTexts(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("işaretli içerik: %w", err)
+	}
+	for _, t := range trs {
+		k := targetKey{t.TargetType, idOf(t.TargetID)}
+		it := out[k]
+		if t.Body != "" {
+			it.texts = append(it.texts, ModerationText{Field: t.Field, Text: t.Body})
+		}
+		it.deleted = it.deleted || t.Deleted
+		if t.OwnerID.Valid {
+			it.owner = idOf(t.OwnerID)
+		}
+		out[k] = it
 	}
 	return out, nil
 }
@@ -206,9 +317,22 @@ func (s *Service) DecideModerationFlag(ctx context.Context, c auth.AdminClaims, 
 		if n != 1 {
 			return problem("flag_id", "açık işaret yok")
 		}
-		// identity's audit log knows tayfas, not flags: the entry names the
-		// flag's tayfa (platform_audit_logs_target_type).
-		tf := idOf(f.TayfaID)
-		return audit(ctx, q, cl, tf, action, "tayfa", tf, reason, nil)
+		// identity's audit log knows tayfas and users, not flags or items
+		// (platform_audit_logs_target_type): the entry names the flag's
+		// tayfa; a garage vehicle's flag has none and names the vehicle's
+		// owner, or nothing once the vehicle is purged.
+		if f.TayfaID.Valid {
+			tf := idOf(f.TayfaID)
+			return audit(ctx, q, cl, tf, action, "tayfa", tf, reason, nil)
+		}
+		owner, err := q.AdminGarageVehicleOwner(ctx, f.TargetID)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return audit(ctx, q, cl, id.ID{}, action, "", id.ID{}, reason, nil)
+		case err != nil:
+			return fmt.Errorf("garaj aracı: %w", err)
+		}
+		u := idOf(owner)
+		return audit(ctx, q, cl, id.ID{}, action, "user", u, reason, map[string]string{"user_id": u.String()})
 	})
 }

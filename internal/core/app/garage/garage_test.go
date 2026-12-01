@@ -539,3 +539,36 @@ func TestChecks(t *testing.T) {
 		}
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a vehicle whose
+// text matches a term is saved (never refused) with an open flag that has
+// no tayfa; an update flags only the texts that changed.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	owner := id.New()
+	clean := e.add(t, owner, garage.Input{Make: "Anadol"})
+	v := e.add(t, owner, garage.Input{Make: "Anadol", Note: "Portakal rengi"})
+	flags := func(target id.ID, status string) int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = 'garage_vehicle' AND target_id = $1 AND tayfa_id IS NULL AND event_id IS NULL AND status = $2`,
+			target.PG(), status)
+	}
+	if flags(v.ID, "open") != 1 || flags(clean.ID, "open") != 0 {
+		t.Fatalf("işaretler: %d %d", flags(v.ID, "open"), flags(clean.ID, "open"))
+	}
+
+	// The panel cleared it: changing the make does not flag the note again,
+	// writing a new note that matches does.
+	e.exec(t, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, v.ID.PG())
+	_, err := e.svc.Update(ctx, owner, v.ID, garage.Input{Make: "Murat", Note: "Portakal rengi"})
+	must(t, err)
+	if n := flags(v.ID, "open"); n != 0 {
+		t.Fatalf("değişmeyen not yeniden işaretlendi: %d", n)
+	}
+	_, err = e.svc.Update(ctx, owner, v.ID, garage.Input{Make: "Murat", Note: "Portakal ve limon"})
+	must(t, err)
+	if n := flags(v.ID, "open"); n != 1 {
+		t.Fatalf("yeni not işaretlenmedi: %d", n)
+	}
+}

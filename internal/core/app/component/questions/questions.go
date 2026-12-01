@@ -47,6 +47,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog/definition"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
@@ -161,10 +162,11 @@ func CleanBody(s string) (string, bool) {
 	return t, true
 }
 
-// checkTerms is the one place a question meets the abuse term check
-// (ADR-0012). The term list and its check are not in core yet; when they
-// come, a question is checked here and nowhere else.
-func checkTerms(string) error { return nil }
+// checkTerms runs a question through the term check (ADR-0012, ADR-0047 "Ek:
+// ikinci aşama"). A match never refuses the write.
+func checkTerms(ctx context.Context, sc *component.Scope, target id.ID, text string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Event: sc.Event, Kind: moderation.TargetEventQuestion, ID: target}, sc.Now, text)
+}
 
 // writable reports whether the event, the tayfa and the write window allow
 // changes now: the checks component.Service.Change makes.
@@ -277,9 +279,6 @@ func (s *Service) Ask(ctx context.Context, ref component.Ref, in Input) (Questio
 	if !ok {
 		return Question{}, apperr.Validation("client_request_id")
 	}
-	if err := checkTerms(body); err != nil {
-		return Question{}, err
-	}
 	var out Question
 	err := s.fw.Change(ctx, ref, Kind, component.ByAction(authz.EventQuestionAsk), func(sc *component.Scope) error {
 		prev, err := sc.Q().GetEventQuestionByClientRequest(ctx, store.GetEventQuestionByClientRequestParams{
@@ -328,6 +327,9 @@ func (s *Service) Ask(ctx context.Context, ref component.Ref, in Input) (Questio
 			Anonymous: in.Anonymous, Body: body, ClientRequestID: crid.PG(), CreatedAt: ts(sc.Now),
 		}); err != nil {
 			return fmt.Errorf("soru: %w", err)
+		}
+		if err := checkTerms(ctx, sc, question, body); err != nil {
+			return err
 		}
 		sc.Changed()
 		if !in.Anonymous {

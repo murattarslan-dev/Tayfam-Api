@@ -38,7 +38,7 @@
 -- Sinyal sorguları için dört kısmi indeks eklenir (şikâyet, katılım,
 -- ayrılma ve engelleme zamanı). Veri taşınmaz ve silinmez.
 --
--- Geri alma planı: Down discover_event_visible'ı 00071'deki haline döndürür,
+-- Geri alma planı: Down discover_event_visible'ı 00072'deki haline döndürür,
 -- tabloyu ve indeksleri siler; açık ve kapanmış
 -- davranış işaretleri kaybolur (bir sonraki günlük çalışma eşiği aşan
 -- hedefleri yeniden işaretler). Uygulama kodu da birlikte geri alınmalıdır.
@@ -105,7 +105,7 @@ GRANT UPDATE (signals, reporters, joins, new_account_joins, departures, admin_bl
 GRANT DELETE ON behavior_flags TO core_app;
 
 -- Keşfet: tayfa hedefli açık davranış işareti tayfanın etkinliklerini
--- gizler. Gövde 00071'deki tanımın aynısıdır, yalnızca son koşul eklenmiştir.
+-- gizler. Gövde 00072'deki tanımın aynısıdır, yalnızca son koşul eklenmiştir.
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION discover_event_visible(viewer uuid, ev uuid, at timestamptz) RETURNS boolean
 LANGUAGE sql STABLE AS $$
@@ -126,7 +126,9 @@ LANGUAGE sql STABLE AS $$
                       WHERE ub.blocked_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
       AND tayfa_discover_listable(e.tayfa_id)
       AND NOT EXISTS (SELECT 1 FROM moderation_flags mf
-                      WHERE mf.status = 'open' AND mf.target_id IN (e.id, e.tayfa_id))
+                      WHERE mf.status = 'open'
+                        AND ((mf.target_type = 'event' AND mf.target_id = e.id)
+                          OR (mf.target_type = 'tayfa' AND mf.target_id = e.tayfa_id)))
       AND NOT EXISTS (SELECT 1 FROM behavior_flags bf
                       WHERE bf.status = 'open' AND bf.target_type = 'tayfa' AND bf.target_id = e.tayfa_id)
   )
@@ -155,7 +157,9 @@ LANGUAGE sql STABLE AS $$
                       WHERE ub.blocked_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
       AND tayfa_discover_listable(e.tayfa_id)
       AND NOT EXISTS (SELECT 1 FROM moderation_flags mf
-                      WHERE mf.status = 'open' AND mf.target_id IN (e.id, e.tayfa_id))
+                      WHERE mf.status = 'open'
+                        AND ((mf.target_type = 'event' AND mf.target_id = e.id)
+                          OR (mf.target_type = 'tayfa' AND mf.target_id = e.tayfa_id)))
   )
 $$;
 -- +goose StatementEnd
