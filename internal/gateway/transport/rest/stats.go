@@ -11,8 +11,8 @@ import (
 
 // The tayfa statistics (issue #266; ADR-0026). core decides everything;
 // the gateway only keeps junk out early. A reader gets only their own
-// contributions (issue #322): the deprecated contributions list is always
-// empty, whatever core sends, and stays only for clients built before.
+// contributions (issue #322). The deprecated proto field contributions is
+// never written out, whatever core sends; the REST field is gone (T-24).
 
 const statsPath = "/v1/tayfas/{tayfa_id}/stats"
 
@@ -39,9 +39,7 @@ type tayfaStatsJSON struct {
 	Years            []int32         `json:"years"`
 	Totals           []tayfaStatJSON `json:"totals"`
 	OwnContributions []tayfaStatJSON `json:"own_contributions"`
-	// Contributions is deprecated and always empty (issue #322).
-	Contributions []struct{} `json:"contributions"`
-	ComputedAt    *time.Time `json:"computed_at,omitempty"`
+	ComputedAt       *time.Time      `json:"computed_at,omitempty"`
 }
 
 // statsYear reads the optional year query: absent for all time (0), else
@@ -79,7 +77,6 @@ func (h componentHandlers) getTayfaStats(ctx context.Context, w http.ResponseWri
 		Years:            append([]int32{}, resp.GetYears()...),
 		Totals:           make([]tayfaStatJSON, 0, len(resp.GetTotals())),
 		OwnContributions: make([]tayfaStatJSON, 0, len(resp.GetOwnContributions())),
-		Contributions:    []struct{}{},
 		ComputedAt:       optTime(resp.GetComputeTime()),
 	}
 	if y := resp.GetYear(); y != 0 {

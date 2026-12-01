@@ -11858,22 +11858,9 @@ components:
         source: { type: string, enum: [common, measure, log] }
         value: { type: number }
         event_count: { type: integer, minimum: 0, description: Değere katkı veren etkinlik sayısı. }
-    TayfaStatContribution:
-      type: object
-      deprecated: true
-      required: [user_id, metric_key, value, event_count]
-      description: |
-        Kullanılmıyor (#322): üye katkıları artık listelenmez. Yalnızca
-        eski istemciler için `TayfaStats.contributions`'ın öğe türü olarak
-        durur.
-      properties:
-        user_id: { type: string, format: uuid }
-        metric_key: { $ref: "#/components/schemas/TayfaStatMetricKey" }
-        value: { type: number }
-        event_count: { type: integer, minimum: 0 }
     TayfaStats:
       type: object
-      required: [years, totals, own_contributions, contributions]
+      required: [years, totals, own_contributions]
       properties:
         year: { type: integer, description: "İstenen yıl; tüm zamanlarda yoktur." }
         years:
@@ -11891,15 +11878,6 @@ components:
             (`source` `measure` ya da `log`; hassas ölçüm yok), `metric_key`
             sırasıyla. Başka üyenin katkısı hiçbir zaman yoktur (#322).
           items: { $ref: "#/components/schemas/TayfaStat" }
-        contributions:
-          type: array
-          deprecated: true
-          maxItems: 0
-          description: |
-            Kullanılmıyor (#322): her zaman boş dizi. Yalnızca eski
-            istemciler bozulmasın diye durur; `own_contributions`'ı okuyun.
-            Sonraki bir sürümde kalkacak.
-          items: { $ref: "#/components/schemas/TayfaStatContribution" }
         computed_at:
           type: string
           format: date-time
