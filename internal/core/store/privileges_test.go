@@ -179,6 +179,9 @@ var wantAppPrivileges = map[string]string{
 	// status and times are written.
 	"moderation_terms": "DELETE,INSERT,SELECT",
 	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
+	// T-15: a behavior flag never moves to another target; it goes a year
+	// after its decision and with the user's account.
+	"behavior_flags": "DELETE,INSERT,SELECT,UPDATE(admin_blockers,decided_at,departures,dm_limit_days,joins,new_account_joins,reporters,signals,status,updated_at)",
 	// Issue #272: a garage vehicle never moves to another person and its
 	// request ID never changes; a visibility row never moves.
 	"garage_vehicles":         "DELETE,INSERT,SELECT,UPDATE(color,deleted_at,deleted_by,make,model,model_year,note,photo1_upload_id,photo2_upload_id,photo3_upload_id,updated_at)",

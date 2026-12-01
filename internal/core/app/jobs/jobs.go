@@ -28,6 +28,9 @@
 //	catalog-publish publishes catalog.changed when the catalog's version is
 //	                above the last published one (#280, ADR-0042;
 //	                catalog.go)
+//	behavior-signals counts the behavior signals and flags tayfas over a
+//	                threshold for the panel; deletes flags closed a year
+//	                ago (T-15, ADR-0048; signals.go)
 //
 // The outcome of every pass (finish time, success, rows changed) is written
 // to job_runs for the panel's dashboard (issue #110).
@@ -60,6 +63,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/signals"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -196,6 +200,8 @@ type Intervals struct {
 	Library time.Duration
 	// Issue #280.
 	CatalogPublish time.Duration
+	// T-15.
+	BehaviorSignals time.Duration
 }
 
 func (i Intervals) withDefaults() Intervals {
@@ -218,6 +224,7 @@ func (i Intervals) withDefaults() Intervals {
 	def(&i.Stats, DefaultStatsInterval)
 	def(&i.Library, DefaultLibraryInterval)
 	def(&i.CatalogPublish, DefaultCatalogPublishInterval)
+	def(&i.BehaviorSignals, DefaultBehaviorSignalsInterval)
 	return i
 }
 
@@ -232,6 +239,9 @@ type Config struct {
 	// IsMinor). nil, or an unavailable identity, means no suggestions are
 	// made; the scores are still kept.
 	Minors MinorChecker
+	// Signals are the behavior signal thresholds (T-15, ADR-0048); the
+	// zero value means signals.Defaults().
+	Signals signals.Thresholds
 }
 
 // Service runs the jobs.
@@ -246,6 +256,12 @@ func New(cfg Config) (*Service, error) {
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Signals == (signals.Thresholds{}) {
+		cfg.Signals = signals.Defaults()
+	}
+	if err := cfg.Signals.Validate(); err != nil {
+		return nil, fmt.Errorf("jobs: %w", err)
 	}
 	cfg.Intervals = cfg.Intervals.withDefaults()
 	return &Service{cfg: cfg}, nil
@@ -278,6 +294,7 @@ func (s *Service) Workers() []Worker {
 		{JobStats, s.every(JobStats, iv.Stats, s.ComputeStats)},
 		{JobLibrary, s.every(JobLibrary, iv.Library, s.RunLibrary)},
 		{JobCatalogPublish, s.every(JobCatalogPublish, iv.CatalogPublish, s.PublishCatalog)},
+		{JobBehaviorSignals, s.every(JobBehaviorSignals, iv.BehaviorSignals, s.DetectBehaviorSignals)},
 	}
 }
 

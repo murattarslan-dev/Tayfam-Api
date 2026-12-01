@@ -321,6 +321,8 @@ func (s *Service) applyDeleted(ctx context.Context, e Event) error {
 			q.DeleteUserJoinQRTokens,
 			// Now broadcast counters of the user (issue #265).
 			q.DeleteUserNowCounters,
+			// Behavior flags about the user (T-15, ADR-0048).
+			q.DeleteUserBehaviorFlags,
 			q.ClearAuditActor, q.ClearEventActor, q.ClearReportUserFields,
 		} {
 			if err := clear(ctx, e.User.PG()); err != nil {

@@ -48,6 +48,7 @@ DECLARE
   -- kaydı (audit_logs) ve outbox tüketici konumları.
   silinen constant text[] := ARRAY[
     'announcements', 'answer_votes', 'answers', 'audit_logs',
+    'behavior_flags',
     'discover_joins', 'event_badge_runs', 'event_bracket_games',
     'event_bracket_matches', 'event_brackets', 'event_celebration_winners',
     'event_celebrations', 'event_checklist_items', 'event_components',

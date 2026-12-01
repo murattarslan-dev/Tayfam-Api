@@ -69,7 +69,7 @@ const (
 
 func parseTemplates() (map[string]*template.Template, error) {
 	// The page templates; each is parsed with layout.html.
-	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "reports", "report", "audit", "discover", "catalog", "catalog_form", "moderation"}
+	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "reports", "report", "audit", "discover", "catalog", "catalog_form", "moderation", "behavior"}
 	out := make(map[string]*template.Template, len(pageNames))
 	for _, name := range pageNames {
 		t, err := template.New("layout.html").Funcs(templateFuncs()).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
