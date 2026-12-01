@@ -7,8 +7,11 @@
 //     photo or attachment (the author deleted it, or it was deleted for
 //     good). core deletes the upload if it is still attached to that
 //     message.
+//   - chat.requests_counted: a user reached the daily request limit on at
+//     least the threshold of days within the window (T-15, ADR-0048;
+//     package requestsignal). core flags the user for the platform panel.
 //
-// The payload carries IDs only. The relay calls core's ChatEventService
+// The payload carries IDs, a count and a time only. The relay calls core's ChatEventService
 // with chat's service token (audience core.tayfam.internal); core accepts
 // it from the tayfam-chat ServiceAccount only.
 package corerelay
@@ -17,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
@@ -31,8 +35,12 @@ import (
 // file, in the same transaction as the change.
 const TypeMediaReleased = "chat.media_released"
 
+// TypeRequestsCounted is the count of days a user reached the daily
+// request limit, over the threshold (package requestsignal).
+const TypeRequestsCounted = "chat.requests_counted"
+
 // Types are the event types delivered to core.
-var Types = []string{TypeMediaReleased}
+var Types = []string{TypeMediaReleased, TypeRequestsCounted}
 
 // ConsumerName is the relay's position in event_consumers.
 const ConsumerName = "core"
@@ -47,6 +55,25 @@ func Release(ctx context.Context, tx pgx.Tx, upload, message id.ID) error {
 		return fmt.Errorf("olay: %w", err)
 	}
 	return nil
+}
+
+// RequestsCounted writes chat.requests_counted for user inside tx: the
+// daily request limit was reached on days days of the window that started
+// at windowStart.
+func RequestsCounted(ctx context.Context, tx pgx.Tx, user id.ID, days int, windowStart time.Time) error {
+	if _, err := outbox.Write(ctx, tx, outbox.NewEvent{
+		Type: TypeRequestsCounted, SubjectType: "user", SubjectID: user,
+		Payload: requestsPayload{UserID: user.String(), LimitDays: days, WindowStart: windowStart.UTC()},
+	}); err != nil {
+		return fmt.Errorf("olay: %w", err)
+	}
+	return nil
+}
+
+type requestsPayload struct {
+	UserID      string    `json:"user_id"`
+	LimitDays   int       `json:"limit_days"`
+	WindowStart time.Time `json:"window_start"`
 }
 
 // Client is the part of core's ChatEventService the relay uses.
@@ -72,9 +99,34 @@ func Consumer(c Client) outbox.Consumer {
 
 // Request converts a stored event to core's request.
 func Request(e outbox.Event) (*corev1.ApplyChatEventRequest, error) {
-	if e.Type != TypeMediaReleased {
-		return nil, fmt.Errorf("core'a gitmeyen olay türü %q", e.Type)
+	switch e.Type {
+	case TypeMediaReleased:
+		return mediaRequest(e)
+	case TypeRequestsCounted:
+		var p requestsPayload
+		if err := json.Unmarshal(e.Payload, &p); err != nil {
+			return nil, fmt.Errorf("olay %s: %w", e.ID, err)
+		}
+		if _, ok := id.Parse(p.UserID); !ok {
+			return nil, fmt.Errorf("olay %s: user_id", e.ID)
+		}
+		if p.LimitDays < 1 || p.LimitDays > 366 {
+			return nil, fmt.Errorf("olay %s: limit_days", e.ID)
+		}
+		if p.WindowStart.IsZero() {
+			return nil, fmt.Errorf("olay %s: window_start", e.ID)
+		}
+		return &corev1.ApplyChatEventRequest{
+			EventId: e.ID.String(), OccurredAt: timestamppb.New(e.OccurredAt),
+			Event: &corev1.ApplyChatEventRequest_RequestsCounted{RequestsCounted: &corev1.ChatRequestsCounted{
+				UserId: p.UserID, LimitDays: int32(p.LimitDays), WindowStart: timestamppb.New(p.WindowStart), // #nosec G115 -- checked above
+			}},
+		}, nil
 	}
+	return nil, fmt.Errorf("core'a gitmeyen olay türü %q", e.Type)
+}
+
+func mediaRequest(e outbox.Event) (*corev1.ApplyChatEventRequest, error) {
 	var p struct {
 		UploadID  string `json:"upload_id"`
 		MessageID string `json:"message_id"`

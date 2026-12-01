@@ -109,6 +109,17 @@ func label(v any) string {
 		case corev1.MembershipStatus_MEMBERSHIP_STATUS_BANNED:
 			return "Tayfadan yasaklı"
 		}
+	case corev1.BehaviorSignal:
+		switch x {
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_REPORTS:
+			return "Çoklu şikâyet"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_GROWTH:
+			return "Yeni hesaplarla hızlı büyüme"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DEPARTURES:
+			return "Toplu çıkış / yönetici engeli"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DM_REQUESTS:
+			return "Yabancılara toplu mesaj isteği"
+		}
 	case corev1.ReportTargetType:
 		return targetLabel(x)
 	case corev1.ReportReason:

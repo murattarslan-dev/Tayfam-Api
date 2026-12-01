@@ -1,0 +1,44 @@
+{{define "content"}}
+{{$csrf := .CSRF}}
+<h1>Davranış sinyalleri</h1>
+<p class="hint">Günlük iş içerik okumadan yalnızca sayılara bakar: tayfa ya da kişi hakkında kısa sürede farklı kişilerden şikâyet, yeni hesaplarla hızlı büyüme, toplu çıkış ya da yöneticiyi engelleme ve günlük mesaj isteği sınırına tekrar tekrar ulaşma. Eşiği aşan tayfa ya da kişi burada işaretlenir. Tayfa işareti açıkken tayfanın etkinlikleri Keşfet'te görünmez (tayfa içi etkilenmez); kişi işareti hiçbir şeyi gizlemez. Karar verildikten önceki olaylar o hedef için bir daha sayılmaz. Sayılar işaret açıkken görülen en yüksek değerlerdir.</p>
+{{template "reauth" .}}
+
+{{if .Data.Flags}}
+{{range .Data.Flags}}
+<div class="card">
+{{if .TayfaId}}
+<h3>Tayfa · <a href="/tayfalar/{{.TayfaId}}">{{.TayfaName}}</a></h3>
+{{else}}
+<h3>Kişi · <a href="/kullanicilar/{{.UserId}}">{{if .UserDisplayName}}{{.UserDisplayName}}{{else}}{{.UserId}}{{end}}</a></h3>
+{{end}}
+<dl class="meta">
+  <dt>Sinyal</dt><dd>{{range .Signals}}<span class="tag danger">{{label .}}</span> {{end}}</dd>
+  {{if .Reporters}}<dt>Şikâyet eden kişi</dt><dd>{{.Reporters}}</dd>{{end}}
+  {{if .Joins}}<dt>Yeni katılan / yeni hesap</dt><dd>{{.Joins}} / {{.NewAccountJoins}}</dd>{{end}}
+  {{if .Departures}}<dt>Ayrılan</dt><dd>{{.Departures}}</dd>{{end}}
+  {{if .AdminBlockers}}<dt>Yöneticiyi engelleyen</dt><dd>{{.AdminBlockers}}</dd>{{end}}
+  {{if .DmLimitDays}}<dt>İstek sınırına ulaşılan gün</dt><dd>{{.DmLimitDays}}</dd>{{end}}
+  {{if .TayfaId}}
+  <dt>Aktif üye</dt><dd>{{.ActiveMembers}}</dd>
+  <dt>Tayfa durumu</dt><dd>{{if .TayfaDeleted}}<span class="tag">Silindi</span>{{else if .TayfaSuspended}}<span class="tag">Askıda</span>{{else}}Etkin{{end}}</dd>
+  {{end}}
+  <dt>Açıldı</dt><dd>{{ts .CreateTime}}</dd>
+  <dt>Son sinyal</dt><dd>{{ts .UpdateTime}}</dd>
+</dl>
+<form class="stack" method="post" action="/davranis/isaretler/{{.FlagId}}/karar">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <fieldset>
+    <legend>Karar</legend>
+    <label><input type="radio" name="karar" value="sorun-yok" required> Sorun yok</label>
+    <label><input type="radio" name="karar" value="islem-yapildi"> İşlem yapıldı (ör. tayfa askıya alındı, kullanıcıya yaptırım)</label>
+  </fieldset>
+  {{template "reason" (print "davranis-" .FlagId)}}
+  <button type="submit">İşareti kapat</button>
+</form>
+</div>
+{{end}}
+{{else}}
+<p>Açık işaret yok.</p>
+{{end}}
+{{end}}

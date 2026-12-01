@@ -9,6 +9,7 @@ import (
 
 	corev1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/chatevents"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/signals"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/auth"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
@@ -21,6 +22,7 @@ const ChatEventServiceName = "tayfam.core.v1.ChatEventService"
 // ChatEvents is what ChatEventServer needs from the app layer.
 type ChatEvents interface {
 	MediaReleased(ctx context.Context, e chatevents.MediaReleased) error
+	RequestsCounted(ctx context.Context, r signals.Requests) error
 }
 
 // ChatEventServer implements corev1.ChatEventServiceServer. auth.Guard lets
@@ -56,6 +58,22 @@ func (s *ChatEventServer) ApplyChatEvent(ctx context.Context, req *corev1.ApplyC
 			return nil, validation("media_released.message_id")
 		}
 		if err := s.app.MediaReleased(ctx, chatevents.MediaReleased{Upload: up, Message: msg}); err != nil {
+			return nil, errorStatus(ctx, s.log, err)
+		}
+	case *corev1.ApplyChatEventRequest_RequestsCounted:
+		user, ok := id.Parse(ev.RequestsCounted.GetUserId())
+		if !ok {
+			return nil, validation("requests_counted.user_id")
+		}
+		n := ev.RequestsCounted.GetLimitDays()
+		if n < 1 || n > 366 {
+			return nil, validation("requests_counted.limit_days")
+		}
+		ws := ev.RequestsCounted.GetWindowStart()
+		if ws == nil || !ws.IsValid() || ws.AsTime().IsZero() {
+			return nil, validation("requests_counted.window_start")
+		}
+		if err := s.app.RequestsCounted(ctx, signals.Requests{User: user, LimitDays: int(n), WindowStart: ws.AsTime()}); err != nil {
 			return nil, errorStatus(ctx, s.log, err)
 		}
 	default:

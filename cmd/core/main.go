@@ -44,6 +44,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/profile"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/qa"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/report"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/signals"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/social"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/stats"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/tayfa"
@@ -82,6 +83,20 @@ func setup(rt *service.Runtime) error {
 	// (platform sahibi, 2026-11-16): bütün yüz yüze etkinliklerde.
 	discoverEnabled := c.OneOf("DISCOVER_ENABLED", "false", "true", "false") == "true"
 	safetyContactEnabled := c.OneOf("SAFETY_CONTACT_ENABLED", "true", "true", "false") == "true"
+	// Davranış sinyalleri (T-15, ADR-0048): eşikler ortam değişkeninden;
+	// geçersiz eşik servisin başlamasını engeller (jobs.New).
+	signalThresholds := signals.Thresholds{
+		ReportsWindow:     c.Duration("BEHAVIOR_SIGNAL_REPORTS_WINDOW", signals.DefaultReportsWindow),
+		Reporters:         c.Int("BEHAVIOR_SIGNAL_REPORTERS", signals.DefaultReporters),
+		MinMembers:        c.Int("BEHAVIOR_SIGNAL_MIN_MEMBERS", signals.DefaultMinMembers),
+		GrowthWindow:      c.Duration("BEHAVIOR_SIGNAL_GROWTH_WINDOW", signals.DefaultGrowthWindow),
+		GrowthMinJoins:    c.Int("BEHAVIOR_SIGNAL_GROWTH_MIN_JOINS", signals.DefaultGrowthMinJoins),
+		NewAccountPercent: c.Int("BEHAVIOR_SIGNAL_NEW_ACCOUNT_PERCENT", signals.DefaultNewAccountPercent),
+		NewAccountAge:     c.Duration("BEHAVIOR_SIGNAL_NEW_ACCOUNT_AGE", signals.DefaultNewAccountAge),
+		DeparturesWindow:  c.Duration("BEHAVIOR_SIGNAL_DEPARTURES_WINDOW", signals.DefaultDeparturesWindow),
+		DeparturePercent:  c.Int("BEHAVIOR_SIGNAL_DEPARTURE_PERCENT", signals.DefaultDeparturePercent),
+		AdminBlockers:     c.Int("BEHAVIOR_SIGNAL_ADMIN_BLOCKERS", signals.DefaultAdminBlockers),
+	}
 	if err := c.Err(); err != nil {
 		return err
 	}
@@ -216,7 +231,7 @@ func setup(rt *service.Runtime) error {
 
 	// Arkadaş önerisi (issue #208, ADR-0030): 18 yaş sınırı identity'nin
 	// IsMinor cevabıyla; identity yoksa (yalnızca yerel) öneri yapılmaz.
-	background, err := jobs.New(jobs.Config{Pool: pool, Log: rt.Log, Minors: minors})
+	background, err := jobs.New(jobs.Config{Pool: pool, Log: rt.Log, Minors: minors, Signals: signalThresholds})
 	if err != nil {
 		return err
 	}

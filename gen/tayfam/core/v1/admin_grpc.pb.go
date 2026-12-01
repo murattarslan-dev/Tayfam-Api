@@ -49,6 +49,8 @@ const (
 	AdminService_RemoveModerationTerm_FullMethodName       = "/tayfam.core.v1.AdminService/RemoveModerationTerm"
 	AdminService_ListModerationFlags_FullMethodName        = "/tayfam.core.v1.AdminService/ListModerationFlags"
 	AdminService_DecideModerationFlag_FullMethodName       = "/tayfam.core.v1.AdminService/DecideModerationFlag"
+	AdminService_ListBehaviorFlags_FullMethodName          = "/tayfam.core.v1.AdminService/ListBehaviorFlags"
+	AdminService_DecideBehaviorFlag_FullMethodName         = "/tayfam.core.v1.AdminService/DecideBehaviorFlag"
 )
 
 // AdminServiceClient is the client API for AdminService service.
@@ -223,6 +225,15 @@ type AdminServiceClient interface {
 	// "decision"), ERROR_REASON_REASON_REQUIRED,
 	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
 	DecideModerationFlag(ctx context.Context, in *DecideModerationFlagRequest, opts ...grpc.CallOption) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error)
 }
 
 type adminServiceClient struct {
@@ -533,6 +544,26 @@ func (c *adminServiceClient) DecideModerationFlag(ctx context.Context, in *Decid
 	return out, nil
 }
 
+func (c *adminServiceClient) ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBehaviorFlagsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListBehaviorFlags_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideBehaviorFlagResponse)
+	err := c.cc.Invoke(ctx, AdminService_DecideBehaviorFlag_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AdminServiceServer is the server API for AdminService service.
 // All implementations must embed UnimplementedAdminServiceServer
 // for forward compatibility.
@@ -705,6 +736,15 @@ type AdminServiceServer interface {
 	// "decision"), ERROR_REASON_REASON_REQUIRED,
 	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
 	DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error)
 	mustEmbedUnimplementedAdminServiceServer()
 }
 
@@ -804,6 +844,12 @@ func (UnimplementedAdminServiceServer) ListModerationFlags(context.Context, *Lis
 }
 func (UnimplementedAdminServiceServer) DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DecideModerationFlag not implemented")
+}
+func (UnimplementedAdminServiceServer) ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBehaviorFlags not implemented")
+}
+func (UnimplementedAdminServiceServer) DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideBehaviorFlag not implemented")
 }
 func (UnimplementedAdminServiceServer) mustEmbedUnimplementedAdminServiceServer() {}
 func (UnimplementedAdminServiceServer) testEmbeddedByValue()                      {}
@@ -1366,6 +1412,42 @@ func _AdminService_DecideModerationFlag_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminService_ListBehaviorFlags_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBehaviorFlagsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListBehaviorFlags_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, req.(*ListBehaviorFlagsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DecideBehaviorFlag_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideBehaviorFlagRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DecideBehaviorFlag_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, req.(*DecideBehaviorFlagRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AdminService_ServiceDesc is the grpc.ServiceDesc for AdminService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1492,6 +1574,14 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecideModerationFlag",
 			Handler:    _AdminService_DecideModerationFlag_Handler,
+		},
+		{
+			MethodName: "ListBehaviorFlags",
+			Handler:    _AdminService_ListBehaviorFlags_Handler,
+		},
+		{
+			MethodName: "DecideBehaviorFlag",
+			Handler:    _AdminService_DecideBehaviorFlag_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

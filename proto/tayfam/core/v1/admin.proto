@@ -225,6 +225,24 @@ service AdminService {
   // "decision"), ERROR_REASON_REASON_REQUIRED,
   // ERROR_REASON_REAUTHENTICATION_REQUIRED.
   rpc DecideModerationFlag(DecideModerationFlagRequest) returns (DecideModerationFlagResponse);
+
+  // Behavior signals (T-15; ADR-0012, ADR-0048). A daily job counts, without
+  // reading content, reports, joins with new accounts, departures and admin
+  // blocks of tayfas, reports about users, and (from chat) the days a user
+  // reached the daily message request limit. A count over its configured
+  // threshold opens a flag (one open flag per tayfa or user; a new signal
+  // joins it). An open tayfa flag keeps the tayfa's events out of Keşfet
+  // until it is decided; a user flag hides nothing. Nothing is blocked.
+
+  // ListBehaviorFlags lists the open behavior flags, oldest first, at most
+  // 200, with the signals and the highest counts seen.
+  rpc ListBehaviorFlags(ListBehaviorFlagsRequest) returns (ListBehaviorFlagsResponse);
+  // DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+  // What happened before the decision is not counted again for the target.
+  // The platform audit entry names the tayfa or the user.
+  //
+  // Errors: as DecideModerationFlag.
+  rpc DecideBehaviorFlag(DecideBehaviorFlagRequest) returns (DecideBehaviorFlagResponse);
 }
 
 message AdminTayfaSummary {
@@ -879,3 +897,55 @@ message DecideModerationFlagRequest {
 }
 
 message DecideModerationFlagResponse {}
+
+enum BehaviorSignal {
+  BEHAVIOR_SIGNAL_UNSPECIFIED = 0;
+  // Many reports from different people in a short time (tayfa or user).
+  BEHAVIOR_SIGNAL_REPORTS = 1;
+  // Fast growth mostly with new accounts (tayfa).
+  BEHAVIOR_SIGNAL_GROWTH = 2;
+  // Mass leaving, or members blocking an admin (tayfa).
+  BEHAVIOR_SIGNAL_DEPARTURES = 3;
+  // Reaching the daily message request limit repeatedly (user).
+  BEHAVIOR_SIGNAL_DM_REQUESTS = 4;
+}
+
+message BehaviorFlag {
+  string flag_id = 1;
+  // Exactly one of tayfa_id and user_id is set.
+  string tayfa_id = 2;
+  string user_id = 3;
+  repeated BehaviorSignal signals = 4;
+  // The highest counts seen while the flag was open; 0 for a signal that
+  // is not among signals.
+  int32 reporters = 5;
+  int32 joins = 6;
+  int32 new_account_joins = 7;
+  int32 departures = 8;
+  int32 admin_blockers = 9;
+  int32 dm_limit_days = 10;
+  google.protobuf.Timestamp create_time = 11;
+  // The last time a signal was added.
+  google.protobuf.Timestamp update_time = 12;
+  // Set only for a tayfa's flag.
+  string tayfa_name = 13;
+  int32 active_members = 14;
+  bool tayfa_deleted = 15;
+  bool tayfa_suspended = 16;
+  // A user's display name; empty when unknown or the account was deleted.
+  string user_display_name = 17;
+}
+
+message ListBehaviorFlagsRequest {}
+
+message ListBehaviorFlagsResponse {
+  repeated BehaviorFlag flags = 1;
+}
+
+message DecideBehaviorFlagRequest {
+  string flag_id = 1;
+  ModerationDecision decision = 2;
+  string reason = 3;
+}
+
+message DecideBehaviorFlagResponse {}

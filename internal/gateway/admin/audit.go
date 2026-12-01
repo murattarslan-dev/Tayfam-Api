@@ -65,6 +65,8 @@ func auditActions() []option {
 		{"moderation.term_remove", "Kelime listesinden terim çıkarma"},
 		{"moderation.flag_cleared", "Kelime işareti: sorun yok"},
 		{"moderation.flag_actioned", "Kelime işareti: işlem yapıldı"},
+		{"moderation.signal_cleared", "Davranış işareti: sorun yok"},
+		{"moderation.signal_actioned", "Davranış işareti: işlem yapıldı"},
 	}
 }
 
