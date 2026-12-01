@@ -511,6 +511,56 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Change" }
       responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
 
+  /delil:
+    get:
+      operationId: adminLegalHolds
+      summary: Delil dondurma (yasal bekletme) listesi ve yetkili makam kayıtları (ADR-0049)
+      responses:
+        "200": { $ref: "#/components/responses/Page" }
+        "303": { description: /giris }
+
+  /delil/sikayet/{id}:
+    post:
+      operationId: adminPlaceLegalHoldFromReport
+      summary: Şikâyetin hedefini dondurur (`kategori` = cocuk-guvenligi | siddet | suc | makam-talebi | diger; `gun` boş ya da 1–3650)
+      description: |
+        Hedef zaten dondurulmuşsa yeni bekletme açılmaz; `?sonuc=delil-zaten`.
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /delil/tayfa/{id}:
+    post:
+      operationId: adminPlaceLegalHoldOnTayfa
+      summary: Tayfanın tamamını dondurur (alanlar şikâyetten dondurmadaki gibi)
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /delil/bekletmeler/{id}/uzat:
+    post:
+      operationId: adminExtendLegalHold
+      summary: Açık bekletmenin bitişini bugünden `gun` (1–3650) gün sonraya alır
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /delil/bekletmeler/{id}/kaldir:
+    post:
+      operationId: adminReleaseLegalHold
+      summary: Açık bekletmeyi kaldırır
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /delil/bekletmeler/{id}/kayit:
+    post:
+      operationId: adminAddLegalHoldNotice
+      summary: Yetkili makam kaydı ekler (`tur` = bildirim | talep | teslim; `kurum` = 112 | btk | savcilik | emniyet | jandarma | mahkeme | diger-kurum; `tarih` YYYY-AA-GG; `basvuru` isteğe bağlı, en fazla 100 karakter)
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
 components:
   parameters:
     CatalogKind:

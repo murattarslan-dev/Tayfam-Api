@@ -179,6 +179,11 @@ var wantAppPrivileges = map[string]string{
 	// status and times are written.
 	"moderation_terms": "DELETE,INSERT,SELECT",
 	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
+	// Issue #378 (ADR-0049): a legal hold never moves to another target;
+	// only its end is set or changed, and ended holds are deleted after a
+	// year. A notice record is never changed (it goes with its hold).
+	"legal_holds":        "DELETE,INSERT,SELECT,UPDATE(expires_at,release_kind,released_at)",
+	"legal_hold_notices": "INSERT,SELECT",
 	// Issue #272: a garage vehicle never moves to another person and its
 	// request ID never changes; a visibility row never moves.
 	"garage_vehicles":         "DELETE,INSERT,SELECT,UPDATE(color,deleted_at,deleted_by,make,model,model_year,note,photo1_upload_id,photo2_upload_id,photo3_upload_id,updated_at)",

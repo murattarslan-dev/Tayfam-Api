@@ -177,6 +177,95 @@ func label(v any) string {
 		case corev1.ModerationCategory_MODERATION_CATEGORY_OTHER:
 			return "Diğer"
 		}
+	case corev1.LegalHoldTarget:
+		return legalHoldTargetLabel(x)
+	case corev1.LegalHoldCategory:
+		switch x {
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_CHILD_SAFETY:
+			return "Çocuk/genç güvenliği"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_VIOLENCE:
+			return "Gerçek şiddet tehdidi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_CRIME:
+			return "Açık suç şüphesi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_AUTHORITY_REQUEST:
+			return "Yetkili makam talebi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_OTHER:
+			return "Diğer"
+		}
+	case corev1.LegalHoldSource:
+		switch x {
+		case corev1.LegalHoldSource_LEGAL_HOLD_SOURCE_REPORT:
+			return "Şikâyetle kendiliğinden"
+		case corev1.LegalHoldSource_LEGAL_HOLD_SOURCE_PANEL:
+			return "Panelden"
+		}
+	case corev1.LegalHoldEnd:
+		switch x {
+		case corev1.LegalHoldEnd_LEGAL_HOLD_END_RELEASED:
+			return "Kaldırıldı"
+		case corev1.LegalHoldEnd_LEGAL_HOLD_END_EXPIRED:
+			return "Süresi doldu"
+		}
+	case corev1.LegalNoticeKind:
+		switch x {
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_REPORT:
+			return "Bildirim yapıldı"
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_REQUEST:
+			return "Resmi talep geldi"
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_DELIVERY:
+			return "Veri teslim edildi"
+		}
+	case corev1.LegalAuthority:
+		switch x {
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_EMERGENCY:
+			return "112"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_BTK:
+			return "BTK (İhbar Web / Alo 141)"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_PROSECUTOR:
+			return "Cumhuriyet Başsavcılığı"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_POLICE:
+			return "Emniyet"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_GENDARMERIE:
+			return "Jandarma"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_COURT:
+			return "Mahkeme"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_OTHER:
+			return "Diğer kurum"
+		}
+	}
+	return "—"
+}
+
+func legalHoldTargetLabel(t corev1.LegalHoldTarget) string {
+	switch t {
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_TAYFA:
+		return "Tayfa (tamamı)"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_REPORT:
+		return "Şikâyet kaydı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_ANNOUNCEMENT:
+		return "Duyuru"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT:
+		return "Etkinlik"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_QUESTION:
+		return "Soru"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_ANSWER:
+		return "Cevap"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_POLL:
+		return "Anket"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_LOG_ENTRY:
+		return "Günlük kaydı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT_PHOTO:
+		return "Albüm fotoğrafı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT_QUESTION:
+		return "Etkinlik sorusu"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_DAILY_ITEM:
+		return "Günün içeriği"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_LIBRARY_ITEM:
+		return "Kütüphane kalemi"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_MATERIAL:
+		return "Materyal"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_GARAGE_VEHICLE:
+		return "Garaj aracı"
 	}
 	return "—"
 }

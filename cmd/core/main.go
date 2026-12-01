@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 	_ "time/tzdata" // series time zones: the same IANA database in every image (issue #51)
@@ -38,6 +39,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/instant"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/jobs"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/joinqr"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/legalhold"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/membership"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/poll"
@@ -82,8 +84,14 @@ func setup(rt *service.Runtime) error {
 	// (platform sahibi, 2026-11-16): bütün yüz yüze etkinliklerde.
 	discoverEnabled := c.OneOf("DISCOVER_ENABLED", "false", "true", "false") == "true"
 	safetyContactEnabled := c.OneOf("SAFETY_CONTACT_ENABLED", "true", "true", "false") == "true"
+	// Yasal bekletmenin varsayılan süresi, gün (ADR-0049; hukukçu görüşü
+	// alınmadı, makul varsayılan 365). Panel bekletme başına değiştirebilir.
+	legalHoldDays := c.Int("LEGAL_HOLD_DAYS", legalhold.DefaultDays)
 	if err := c.Err(); err != nil {
 		return err
+	}
+	if !legalhold.ValidDays(legalHoldDays) {
+		return fmt.Errorf("LEGAL_HOLD_DAYS %d ile %d arasında olmalı", legalhold.MinDays, legalhold.MaxDays)
 	}
 
 	pool, err := db.Open(context.Background(), dbCfg.URL())
@@ -180,7 +188,7 @@ func setup(rt *service.Runtime) error {
 	if err != nil {
 		return err
 	}
-	reportCfg := report.Config{Pool: pool, Minors: minors}
+	reportCfg := report.Config{Pool: pool, Minors: minors, LegalHoldDays: legalHoldDays}
 	if chatConn != nil {
 		reportCfg.DirectMessages = chatdm.New(chatv1.NewDirectMessageServiceClient(chatConn))
 		// Kanal mesajı şikâyeti (issue #205, ADR-0031): şikâyet edenin
@@ -257,7 +265,7 @@ func setup(rt *service.Runtime) error {
 	// Platform yönetim paneli (ADR-0008, issue #104): AdminService yalnızca
 	// admin token'ını kabul eder; her çağrıda identity'ye aynı token'la
 	// yöneticilik sorulur. Diğer bütün metodlar admin token'ını reddeder.
-	admins, adminV, err := platformAdmin(rt, pool, medias)
+	admins, adminV, err := platformAdmin(rt, pool, medias, legalHoldDays)
 	if err != nil {
 		return err
 	}
@@ -385,7 +393,7 @@ func mediaService(rt *service.Runtime, pool *pgxpool.Pool, chatConn, chatService
 // both with identity: its public keys check the admin token, and a
 // connection that forwards the caller's admin token asks whether the
 // caller is still a platform administrator.
-func platformAdmin(rt *service.Runtime, pool *pgxpool.Pool, medias *media.Service) (*admin.Service, *auth.AdminVerifier, error) {
+func platformAdmin(rt *service.Runtime, pool *pgxpool.Pool, medias *media.Service, legalHoldDays int) (*admin.Service, *auth.AdminVerifier, error) {
 	addr := rt.Config.Required("IDENTITY_GRPC_ADDR")
 	issuer := rt.Config.Required("AUTH_ISSUER")
 	if err := rt.Config.Err(); err != nil {
@@ -403,7 +411,9 @@ func platformAdmin(rt *service.Runtime, pool *pgxpool.Pool, medias *media.Servic
 	}
 	// medias signs the panel's short links: a reported album photo
 	// (ADR-0028 §5) and a DM report's evidence photo on click (ADR-0031).
-	svc, err := admin.New(admin.Config{Pool: pool, Log: rt.Log, Checker: identityadmin.NewChecker(identityv1.NewAdminAuthServiceClient(conn)), Media: medias})
+	svc, err := admin.New(admin.Config{Pool: pool, Log: rt.Log, Checker: identityadmin.NewChecker(identityv1.NewAdminAuthServiceClient(conn)), Media: medias,
+		LegalHoldDays: legalHoldDays,
+	})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/availability"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/legalhold"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/localday"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/report"
@@ -46,11 +47,16 @@ func (s *Service) EscalateReports(ctx context.Context) (int, error) {
 
 // ExpireRecords deletes what v14 "Saklama süreleri" keeps for a year:
 // reports resolved report.Retention ago (unless the platform still has them
-// open) and audit records older than that. It returns how many rows it
+// open or they are under a legal hold) and audit records older than that.
+// Expired legal holds end first (ExpireLegalHolds). It returns how many rows it
 // deleted. audit_logs only accept the deletion in a transaction that set
 // app.retention_job and only for records older than 365 days (migration
 // 00011).
 func (s *Service) ExpireRecords(ctx context.Context) (int, error) {
+	holds, err := s.ExpireLegalHolds(ctx)
+	if err != nil {
+		return holds, err
+	}
 	before := ts(s.now().Add(-report.Retention))
 	reports, err := s.drain(ctx, JobRetention, retentionBatch, func(q *store.Queries) (int, error) {
 		n, err := q.DeleteExpiredReports(ctx, store.DeleteExpiredReportsParams{HandledBefore: before, N: retentionBatch})
@@ -59,6 +65,7 @@ func (s *Service) ExpireRecords(ctx context.Context) (int, error) {
 		}
 		return int(n), nil //nolint:gosec // at most one batch
 	})
+	reports += holds
 	if err != nil {
 		return reports, err
 	}
@@ -118,3 +125,31 @@ const JoinQRRetention = 24 * time.Hour
 // OutcomeRetention is how long the outcome of a friend request or an
 // invitation is kept: as long as chat keeps notifications.
 const OutcomeRetention = 90 * 24 * time.Hour
+
+// ExpireLegalHolds ends the legal holds whose time is up and deletes the
+// ones that ended legalhold.EndedRetention ago with their notice records
+// (ADR-0049), and returns how many rows it changed. An ended hold no longer
+// keeps anything: what it kept goes with the next purge, if it was deleted.
+func (s *Service) ExpireLegalHolds(ctx context.Context) (int, error) {
+	now := s.now()
+	ended, err := s.drain(ctx, JobRetention, retentionBatch, func(q *store.Queries) (int, error) {
+		n, err := q.ExpireLegalHolds(ctx, store.ExpireLegalHoldsParams{Now: ts(now), N: retentionBatch})
+		if err != nil {
+			return 0, fmt.Errorf("yasal bekletme süresi: %w", err)
+		}
+		return int(n), nil //nolint:gosec // at most one batch
+	})
+	if err != nil {
+		return ended, err
+	}
+	gone, err := s.drain(ctx, JobRetention, retentionBatch, func(q *store.Queries) (int, error) {
+		n, err := q.DeleteEndedLegalHolds(ctx, store.DeleteEndedLegalHoldsParams{
+			EndedBefore: ts(now.Add(-legalhold.EndedRetention)), N: retentionBatch,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("yasal bekletme saklama: %w", err)
+		}
+		return int(n), nil //nolint:gosec // at most one batch
+	})
+	return ended + gone, err
+}

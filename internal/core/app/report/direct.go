@@ -135,6 +135,9 @@ func (s *Service) createDirect(ctx context.Context, user id.ID, in CreateInput) 
 		// IDs and classification only: never the evidence, the description
 		// or the reporter (no actor).
 		rep := rid
+		if err := s.autoHold(ctx, q, rep, p.Reason, now); err != nil {
+			return err
+		}
 		ref := txn.Target{Type: subjectType, ID: rep}
 		if err := txn.Event(ctx, q, EventCreated, id.ID{}, id.ID{}, ref, map[string]any{
 			"report_id": rep.String(), "target_type": p.TargetType, "reason": p.Reason, "priority": p.Priority,
@@ -277,6 +280,9 @@ func (s *Service) createProfileUser(ctx context.Context, user id.ID, in CreateIn
 		// IDs and classification only: never the description or the
 		// reporter (no actor).
 		rep := id.ID(rid.Bytes)
+		if err := s.autoHold(ctx, q, rep, p.Reason, now); err != nil {
+			return err
+		}
 		ref := txn.Target{Type: subjectType, ID: rep}
 		if err := txn.Event(ctx, q, EventCreated, id.ID{}, id.ID{}, ref, map[string]any{
 			"report_id": rep.String(), "target_type": p.TargetType, "reason": p.Reason, "priority": p.Priority,
