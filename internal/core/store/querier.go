@@ -43,6 +43,7 @@ type Querier interface {
 	// Panel kararı maskeyi kaldırır.
 	AdminApproveDiscover(ctx context.Context, arg AdminApproveDiscoverParams) (int64, error)
 	AdminBumpCatalogVersion(ctx context.Context) (int64, error)
+	AdminDecideModerationFlag(ctx context.Context, arg AdminDecideModerationFlagParams) (int64, error)
 	// Platform kararı. Tayfada henüz açıksa şikâyet de çözülür (çözen tayfa
 	// yetkilisi değil: handled_by boş kalır).
 	AdminDecideReport(ctx context.Context, arg AdminDecideReportParams) (int64, error)
@@ -57,6 +58,7 @@ type Querier interface {
 	AdminDeleteGarageVehicle(ctx context.Context, arg AdminDeleteGarageVehicleParams) (int64, error)
 	AdminDeleteLogEntry(ctx context.Context, arg AdminDeleteLogEntryParams) (int64, error)
 	AdminDeleteMaterial(ctx context.Context, arg AdminDeleteMaterialParams) (int64, error)
+	AdminDeleteModerationTerm(ctx context.Context, id pgtype.UUID) (int64, error)
 	AdminDeletePoll(ctx context.Context, arg AdminDeletePollParams) (int64, error)
 	AdminDeleteQuestion(ctx context.Context, arg AdminDeleteQuestionParams) (int64, error)
 	// 72 saat beklemeden soft delete; 30 gün sonra mevcut iş kalıcı siler.
@@ -105,6 +107,7 @@ type Querier interface {
 	AdminInsertCatalogEventTypeVersion(ctx context.Context, arg AdminInsertCatalogEventTypeVersionParams) error
 	AdminInsertCatalogInterest(ctx context.Context, arg AdminInsertCatalogInterestParams) error
 	AdminInsertCatalogStudyTag(ctx context.Context, arg AdminInsertCatalogStudyTagParams) error
+	AdminInsertModerationTerm(ctx context.Context, arg AdminInsertModerationTermParams) (int64, error)
 	AdminInsertScorePreset(ctx context.Context, arg AdminInsertScorePresetParams) error
 	AdminListBlockedDomains(ctx context.Context) ([]AdminListBlockedDomainsRow, error)
 	// Emekliler dahil bütün türlerin güncel hali.
@@ -115,6 +118,12 @@ type Querier interface {
 	// Platform paneli
 	AdminListDiscoverQueue(ctx context.Context, since pgtype.Timestamptz) ([]AdminListDiscoverQueueRow, error)
 	AdminListJobRuns(ctx context.Context) ([]JobRun, error)
+	// Açık işaretler, eskiden yeniye, en fazla 200. Hedefin güncel metni
+	// gösterilir; silinmiş (henüz kalıcı silinmemiş) hedef de listelenir ki
+	// işaret kapatılabilsin.
+	AdminListModerationFlags(ctx context.Context) ([]AdminListModerationFlagsRow, error)
+	// Panel.
+	AdminListModerationTerms(ctx context.Context) ([]ModerationTerm, error)
 	// Platform kuyruğu: açıklar önce, içlerinde minor_involved ve child_safety
 	// önce, sonra yükselme sırasıyla.
 	AdminListPlatformReports(ctx context.Context, includeResolved bool) ([]AdminListPlatformReportsRow, error)
@@ -133,6 +142,7 @@ type Querier interface {
 	// Panel kayıtları sırayla yazılır: ders/konu listesinin "Diğer" kuralı ve
 	// rozetlerin tür denetimi kataloğun bütününe bakar.
 	AdminLockCatalog(ctx context.Context) (int64, error)
+	AdminLockModerationFlag(ctx context.Context, id pgtype.UUID) (AdminLockModerationFlagRow, error)
 	AdminLockPlatformReport(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	AdminLockTayfa(ctx context.Context, id pgtype.UUID) (AdminLockTayfaRow, error)
 	AdminLockTayfaDiscover(ctx context.Context, tayfaID pgtype.UUID) (string, error)
@@ -1430,6 +1440,11 @@ type Querier interface {
 	// verilen değişiklikleri kabul eder.
 	// Tayfalar kilitlenme olmaması için tayfa_id sırasıyla işlenir.
 	ListMembershipsOfUser(ctx context.Context, userID pgtype.UUID) ([]ListMembershipsOfUserRow, error)
+	// Meta veri kelime filtresi (issue #372; ADR-0012, ADR-0047). Terim
+	// listesinin içeriği log'a ve denetim kaydına yazılmaz.
+	// Yazma anındaki kontrol bütün listeyi okur; liste küçüktür (panelden elle
+	// girilir).
+	ListModerationTerms(ctx context.Context) ([]ListModerationTermsRow, error)
 	ListModulesForTayfas(ctx context.Context, tayfaIds []pgtype.UUID) ([]ListModulesForTayfasRow, error)
 	// Profil görünümü (issue #71, veri modeli v14 "Profil görünürlüğü",
 	// "Kalıcı katılım geçmişi").
@@ -1987,6 +2002,9 @@ type Querier interface {
 	UpsertEventFeedback(ctx context.Context, arg UpsertEventFeedbackParams) (UpsertEventFeedbackRow, error)
 	// Kişi başına bir oy; yeniden vermek öncekinin yerine geçer.
 	UpsertEventVote(ctx context.Context, arg UpsertEventVoteParams) error
+	// Yeni eşleşme hedefin açık işaretine eklenir; açık işaret yoksa yenisi
+	// açılır. Kategoriler sıralı ve tekildir.
+	UpsertModerationFlag(ctx context.Context, arg UpsertModerationFlagParams) error
 	// Alarm gittiyse değişmez (0 satır).
 	UpsertSafetyContact(ctx context.Context, arg UpsertSafetyContactParams) (int64, error)
 	// Verilmeyen alan (NULL) olduğu gibi kalır; satır yoksa varsayılanlardan

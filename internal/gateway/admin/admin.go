@@ -178,6 +178,10 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	change("POST /katalog/{kind}", h.catalogSubmit)
 	change("POST /katalog/alan-adi-ekle", h.blockDomain)
 	change("POST /katalog/alan-adi-kaldir", h.unblockDomain)
+	page("GET /moderasyon", h.moderationPage)
+	change("POST /moderasyon/terim-ekle", h.addModerationTerm)
+	change("POST /moderasyon/terimler/{id}/kaldir", h.removeModerationTerm)
+	change("POST /moderasyon/isaretler/{id}/karar", h.decideModerationFlag)
 	mux.HandleFunc("/", httpx.NotFound)
 	return httpx.Chain(mux, securityHeaders, h.requireAccess, h.sameOrigin, withCSRFSlot), nil
 }

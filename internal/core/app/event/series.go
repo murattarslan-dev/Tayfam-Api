@@ -17,6 +17,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/event/rrule"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -289,6 +290,9 @@ func updateSeries(ctx context.Context, q *store.Queries, c caller, b *batch, ev 
 		if _, err := q.UpdateSeriesEvent(ctx, p); err != nil {
 			return fmt.Errorf("seri örneği: %w", err)
 		}
+		if err := checkTerms(ctx, q, c, tayfa, t, set, title, desc); err != nil {
+			return err
+		}
 		// Activity records are snapshots of the event (issue #50).
 		if set[FieldTitle] || set[FieldLocation] {
 			if err := refreshActivity(ctx, q, tayfa, t, c.now); err != nil {
@@ -507,6 +511,11 @@ func (s *Service) GenerateSeries(ctx context.Context, tayfa, series id.ID) (int,
 			if n == 0 {
 				// Already there (another pod, or an earlier run).
 				continue
+			}
+			// A new occurrence is a new event in Keşfet: it gets its own
+			// term check, with the template's text (#372).
+			if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa, Event: eid}, now, tmpl.Title, tmpl.Description.String); err != nil {
+				return err
 			}
 			// The occurrence gets the template's type version and its field
 			// values.

@@ -61,6 +61,10 @@ func auditActions() []option {
 		{"catalog.preset_update", "Katalog: yazboz ön ayarı değişikliği"},
 		{"catalog.domain_block", "Alan adı engelleme"},
 		{"catalog.domain_unblock", "Alan adı engelini kaldırma"},
+		{"moderation.term_add", "Kelime listesine terim ekleme"},
+		{"moderation.term_remove", "Kelime listesinden terim çıkarma"},
+		{"moderation.flag_cleared", "Kelime işareti: sorun yok"},
+		{"moderation.flag_actioned", "Kelime işareti: işlem yapıldı"},
 	}
 }
 

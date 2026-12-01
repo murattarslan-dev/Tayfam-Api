@@ -31,7 +31,7 @@ tablo adları ve sayılardır.
 | Veritabanı | Korunan | Silinen |
 |------------|---------|---------|
 | identity | `catalog_copy`, `catalog_interests`, `goose_db_version` | Hesaplar, giriş kimlikleri, cihazlar, oturumlar, yenileme token'ları, onay kayıtları, profil ayrıntıları, ad geçmişi, dışa aktarma talepleri, yaptırımlar, panel denetim kaydı, **`platform_admins`**, outbox ve tüketici konumları |
-| core | `catalog_*` (7 tablo), `blocked_domains` (ekleyen boşalır), `job_runs`, `goose_db_version`; outbox'ta yalnızca `catalog.changed` | Tayfalar, üyelikler, davetler, etkinlikler ve bütün bileşenleri, duyurular, soru-cevap, anketler, arkadaşlık, engel, öneri, rozet ve istatistik sonuçları, kütüphane, materyal, garaj, şikâyetler, platform yasakları, profil kopyaları, yüklemeler (R2 dahil), denetim kaydı, diğer outbox olayları ve tüketici konumları |
+| core | `catalog_*` (7 tablo), `blocked_domains` (ekleyen boşalır), `moderation_terms` (kelime listesi), `job_runs`, `goose_db_version`; outbox'ta yalnızca `catalog.changed` | Kelime filtresi işaretleri, tayfalar, üyelikler, davetler, etkinlikler ve bütün bileşenleri, duyurular, soru-cevap, anketler, arkadaşlık, engel, öneri, rozet ve istatistik sonuçları, kütüphane, materyal, garaj, şikâyetler, platform yasakları, profil kopyaları, yüklemeler (R2 dahil), denetim kaydı, diğer outbox olayları ve tüketici konumları |
 | chat | `goose_db_version` | Kanallar, mesajlar, birebir sohbetler, E2E anahtarları, zarflar ve arşiv, bildirimler ve tercihleri, push token'ları ve kuyruğu, profil kopyaları, outbox ve tüketici konumları |
 
 `platform_admins` silinir: satır `users`'a bağlıdır ve hesabın silinmesiyle

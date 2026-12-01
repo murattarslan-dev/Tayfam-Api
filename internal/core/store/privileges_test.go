@@ -174,6 +174,11 @@ var wantAppPrivileges = map[string]string{
 	// deletion clears who added one (#334).
 	"materials":       "DELETE,INSERT,SELECT,UPDATE(author_id,deleted_at,deleted_by,domain,photo1_upload_id,photo2_upload_id,photo3_upload_id,subject_key,title,topic_key,updated_at,url)",
 	"blocked_domains": "DELETE,INSERT,SELECT,UPDATE(created_by)",
+	// Issue #372: terms are added and removed on the platform panel, never
+	// changed; a flag never moves to another target, only its categories,
+	// status and times are written.
+	"moderation_terms": "DELETE,INSERT,SELECT",
+	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
 	// Issue #272: a garage vehicle never moves to another person and its
 	// request ID never changes; a visibility row never moves.
 	"garage_vehicles":         "DELETE,INSERT,SELECT,UPDATE(color,deleted_at,deleted_by,make,model,model_year,note,photo1_upload_id,photo2_upload_id,photo3_upload_id,updated_at)",

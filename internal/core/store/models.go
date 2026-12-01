@@ -806,6 +806,26 @@ type Membership struct {
 	UpdatedAt       pgtype.Timestamptz
 }
 
+type ModerationFlag struct {
+	ID         pgtype.UUID
+	TayfaID    pgtype.UUID
+	EventID    pgtype.UUID
+	TargetID   pgtype.UUID
+	Categories []string
+	Status     string
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+	DecidedAt  pgtype.Timestamptz
+}
+
+type ModerationTerm struct {
+	ID        pgtype.UUID
+	Term      string
+	Match     string
+	Category  string
+	CreatedAt pgtype.Timestamptz
+}
+
 type NowNotificationCounter struct {
 	Scope     string
 	SubjectID pgtype.UUID
