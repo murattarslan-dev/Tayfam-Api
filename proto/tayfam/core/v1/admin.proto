@@ -243,6 +243,53 @@ service AdminService {
   //
   // Errors: as DecideModerationFlag.
   rpc DecideBehaviorFlag(DecideBehaviorFlagRequest) returns (DecideBehaviorFlagResponse);
+  // Legal hold (issue #378; ADR-0012 "Delil dondurma", ADR-0049). A hold
+  // keeps a tayfa, a piece of content or a report from being deleted for
+  // good while it is active: the 30-day purge, the hard deletions of an
+  // account deletion, the file deletion queue and the one-year report
+  // retention skip it. It does not hide anything; content is hidden with
+  // DecideReport. A child safety or violence report places one on its
+  // target when it is filed (source REPORT). A hold keeps no person and no
+  // text; who placed it and why are in the platform audit entry, which
+  // names the hold's report (or its tayfa). A hold ends on its own at
+  // expire_time and is deleted a year after it ended, with its notices.
+
+  // ListLegalHolds lists the active holds (the soonest to expire first),
+  // then the ended ones (the latest first); at most 200, with their notices.
+  rpc ListLegalHolds(ListLegalHoldsRequest) returns (ListLegalHoldsResponse);
+  // PlaceLegalHold holds a report's target (report_id; the reported
+  // content while core still has its row, the tayfa for a report about a
+  // tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+  // days days (0: the configured default; 1–3650). If the target is
+  // already held, nothing changes and that hold is returned (created
+  // false).
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+  // exactly one, or no such record; "category"; "days"),
+  // ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc PlaceLegalHold(PlaceLegalHoldRequest) returns (PlaceLegalHoldResponse);
+  // ExtendLegalHold sets an active hold's end to days days from now
+  // (1–3650; it may also shorten it).
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+  // "days"), and as PlaceLegalHold.
+  rpc ExtendLegalHold(ExtendLegalHoldRequest) returns (ExtendLegalHoldResponse);
+  // ReleaseLegalHold ends an active hold. What it kept is deleted by the
+  // next purge if it was deleted.
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+  // as PlaceLegalHold.
+  rpc ReleaseLegalHold(ReleaseLegalHoldRequest) returns (ReleaseLegalHoldResponse);
+  // AddLegalHoldNotice records a report to an authority, an authority's
+  // written request or a delivery of the requested data, on a hold
+  // (active or ended). The platform audit entry
+  // (legal_hold.authority_report) records who and why; the kind, the
+  // authority, the date and the reference are kept on the notice.
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+  // "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+  // "reference": at most 100 characters, one line), and as PlaceLegalHold.
+  rpc AddLegalHoldNotice(AddLegalHoldNoticeRequest) returns (AddLegalHoldNoticeResponse);
 }
 
 message AdminTayfaSummary {
@@ -949,3 +996,152 @@ message DecideBehaviorFlagRequest {
 }
 
 message DecideBehaviorFlagResponse {}
+
+// What a legal hold keeps (legal_holds.target_type): a tayfa, a report, or
+// one of the report target types core keeps a row for.
+enum LegalHoldTarget {
+  LEGAL_HOLD_TARGET_UNSPECIFIED = 0;
+  LEGAL_HOLD_TARGET_TAYFA = 1;
+  LEGAL_HOLD_TARGET_REPORT = 2;
+  LEGAL_HOLD_TARGET_ANNOUNCEMENT = 3;
+  LEGAL_HOLD_TARGET_EVENT = 4;
+  LEGAL_HOLD_TARGET_QUESTION = 5;
+  LEGAL_HOLD_TARGET_ANSWER = 6;
+  LEGAL_HOLD_TARGET_POLL = 7;
+  LEGAL_HOLD_TARGET_LOG_ENTRY = 8;
+  LEGAL_HOLD_TARGET_EVENT_PHOTO = 9;
+  LEGAL_HOLD_TARGET_EVENT_QUESTION = 10;
+  LEGAL_HOLD_TARGET_DAILY_ITEM = 11;
+  LEGAL_HOLD_TARGET_LIBRARY_ITEM = 12;
+  LEGAL_HOLD_TARGET_MATERIAL = 13;
+  LEGAL_HOLD_TARGET_GARAGE_VEHICLE = 14;
+}
+
+enum LegalHoldCategory {
+  LEGAL_HOLD_CATEGORY_UNSPECIFIED = 0;
+  LEGAL_HOLD_CATEGORY_CHILD_SAFETY = 1;
+  // A real threat of violence.
+  LEGAL_HOLD_CATEGORY_VIOLENCE = 2;
+  // A clear suspicion of a crime (drug trade, procuring, organized
+  // gambling).
+  LEGAL_HOLD_CATEGORY_CRIME = 3;
+  // An authority's request.
+  LEGAL_HOLD_CATEGORY_AUTHORITY_REQUEST = 4;
+  LEGAL_HOLD_CATEGORY_OTHER = 5;
+}
+
+enum LegalHoldSource {
+  LEGAL_HOLD_SOURCE_UNSPECIFIED = 0;
+  // Placed when a child safety or violence report was filed.
+  LEGAL_HOLD_SOURCE_REPORT = 1;
+  LEGAL_HOLD_SOURCE_PANEL = 2;
+}
+
+enum LegalHoldEnd {
+  LEGAL_HOLD_END_UNSPECIFIED = 0;
+  LEGAL_HOLD_END_RELEASED = 1;
+  LEGAL_HOLD_END_EXPIRED = 2;
+}
+
+enum LegalNoticeKind {
+  LEGAL_NOTICE_KIND_UNSPECIFIED = 0;
+  // The platform reported to the authority.
+  LEGAL_NOTICE_KIND_REPORT = 1;
+  // The authority's written request came in.
+  LEGAL_NOTICE_KIND_REQUEST = 2;
+  // The requested data was handed over.
+  LEGAL_NOTICE_KIND_DELIVERY = 3;
+}
+
+enum LegalAuthority {
+  LEGAL_AUTHORITY_UNSPECIFIED = 0;
+  // 112 (immediate danger to life).
+  LEGAL_AUTHORITY_EMERGENCY = 1;
+  // BTK İhbar Web / Alo 141.
+  LEGAL_AUTHORITY_BTK = 2;
+  // Cumhuriyet Başsavcılığı.
+  LEGAL_AUTHORITY_PROSECUTOR = 3;
+  LEGAL_AUTHORITY_POLICE = 4;
+  LEGAL_AUTHORITY_GENDARMERIE = 5;
+  LEGAL_AUTHORITY_COURT = 6;
+  LEGAL_AUTHORITY_OTHER = 7;
+}
+
+message LegalHoldNotice {
+  string notice_id = 1;
+  LegalNoticeKind kind = 2;
+  LegalAuthority authority = 3;
+  // YYYY-MM-DD.
+  string occurred_on = 4;
+  // Application, report or file number; may be empty.
+  string reference = 5;
+  google.protobuf.Timestamp create_time = 6;
+}
+
+message LegalHold {
+  string hold_id = 1;
+  LegalHoldTarget target_type = 2;
+  string target_id = 3;
+  // Empty when the target has no tayfa or the tayfa is gone.
+  string tayfa_id = 4;
+  string tayfa_name = 5;
+  // Empty when the hold has no report.
+  string report_id = 6;
+  LegalHoldCategory category = 7;
+  LegalHoldSource source = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp expire_time = 10;
+  // Set once ended.
+  google.protobuf.Timestamp end_time = 11;
+  LegalHoldEnd end = 12;
+  repeated LegalHoldNotice notices = 13;
+}
+
+message ListLegalHoldsRequest {}
+
+message ListLegalHoldsResponse {
+  repeated LegalHold holds = 1;
+}
+
+message PlaceLegalHoldRequest {
+  // Exactly one of report_id and tayfa_id.
+  string report_id = 1;
+  string tayfa_id = 2;
+  LegalHoldCategory category = 3;
+  // 0: the configured default.
+  int32 days = 4;
+  string reason = 5;
+}
+
+message PlaceLegalHoldResponse {
+  string hold_id = 1;
+  // False: the target was already held; hold_id is that hold.
+  bool created = 2;
+}
+
+message ExtendLegalHoldRequest {
+  string hold_id = 1;
+  int32 days = 2;
+  string reason = 3;
+}
+
+message ExtendLegalHoldResponse {}
+
+message ReleaseLegalHoldRequest {
+  string hold_id = 1;
+  string reason = 2;
+}
+
+message ReleaseLegalHoldResponse {}
+
+message AddLegalHoldNoticeRequest {
+  string hold_id = 1;
+  LegalNoticeKind kind = 2;
+  LegalAuthority authority = 3;
+  // YYYY-MM-DD.
+  string occurred_on = 4;
+  string reference = 5;
+  string reason = 6;
+}
+
+message AddLegalHoldNoticeResponse {}

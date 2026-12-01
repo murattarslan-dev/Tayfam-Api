@@ -15,6 +15,7 @@ type Querier interface {
 	AcceptFriendRequest(ctx context.Context, arg AcceptFriendRequestParams) (int64, error)
 	// Doğrudan davetin kabulü; status active ya da pending.
 	AcceptInvitation(ctx context.Context, arg AcceptInvitationParams) (int64, error)
+	ActiveLegalHoldOf(ctx context.Context, targetID pgtype.UUID) (pgtype.UUID, error)
 	// Oy ve sayaç aynı transaction'da: oy eklendiyse sayaç artar. Aynı kişinin
 	// ikinci oyu PK'ye takılır, sayaç değişmez.
 	AddAnswerVote(ctx context.Context, arg AddAnswerVoteParams) (int64, error)
@@ -126,6 +127,10 @@ type Querier interface {
 	// Platform paneli
 	AdminListDiscoverQueue(ctx context.Context, since pgtype.Timestamptz) ([]AdminListDiscoverQueueRow, error)
 	AdminListJobRuns(ctx context.Context) ([]JobRun, error)
+	AdminListLegalHoldNotices(ctx context.Context, holdIds []pgtype.UUID) ([]LegalHoldNotice, error)
+	// Panel: önce açık bekletmeler (süresi en yakın önce), sonra bitenler (en
+	// yeni önce); en fazla 200.
+	AdminListLegalHolds(ctx context.Context) ([]AdminListLegalHoldsRow, error)
 	// Açık işaretler, eskiden yeniye, en fazla 200. Tayfa ve etkinlik
 	// hedeflerinin güncel metni burada; diğer türlerin metni
 	// AdminModerationTargetTexts ile okunur. Silinmiş (henüz kalıcı
@@ -495,6 +500,9 @@ type Querier interface {
 	DeleteBracketGame(ctx context.Context, arg DeleteBracketGameParams) (int64, error)
 	DeleteChecklistItem(ctx context.Context, arg DeleteChecklistItemParams) (int64, error)
 	DeleteDailyItem(ctx context.Context, arg DeleteDailyItemParams) (int64, error)
+	// Biten bekletme ve bildirim kayıtları (cascade) saklama süresinden sonra
+	// silinir.
+	DeleteEndedLegalHolds(ctx context.Context, arg DeleteEndedLegalHoldsParams) (int64, error)
 	DeleteEventCelebrationWinners(ctx context.Context, arg DeleteEventCelebrationWinnersParams) error
 	DeleteEventFieldValues(ctx context.Context, eventID pgtype.UUID) error
 	DeleteEventGoal(ctx context.Context, arg DeleteEventGoalParams) (int64, error)
@@ -518,7 +526,8 @@ type Querier interface {
 	// ve engelli çiftler silinir (hesaplama sırasında değişen ayar ve engel).
 	DeleteExcludedFriendScores(ctx context.Context) (int64, error)
 	DeleteExpiredAuditLogs(ctx context.Context, arg DeleteExpiredAuditLogsParams) (int64, error)
-	// Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan kalır.
+	// Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan ve yasal
+	// bekletmedeki (ADR-0049) kalır.
 	DeleteExpiredReports(ctx context.Context, arg DeleteExpiredReportsParams) (int64, error)
 	// ---------------------------------------------------------------------------
 	// Kalıcı dışlama (engelleme, isteği reddetme, arkadaşlığı bitirme) ve
@@ -662,7 +671,8 @@ type Querier interface {
 	DeleteUserTeamMemberships(ctx context.Context, userID pgtype.UUID) error
 	// Hesap silme (user.deleted): kullanıcının dosyaları silinir; bağlı kapak
 	// görselleri tayfanındır, bağlı şikâyet kanıtı platformundur (rapor
-	// durdukça, ADR-0031); yalnızca sahiplikleri kaldırılır.
+	// durdukça, ADR-0031); yalnızca sahiplikleri kaldırılır. Açık yasal
+	// bekletmedeki içeriğin dosyası kalır (ADR-0049).
 	DeleteUserUploads(ctx context.Context, userID pgtype.UUID) (int64, error)
 	// Araç (plaka dahil) kişisel veridir ve kişiye aittir: silinir (araca gelen
 	// koltuk istekleri foreign key ile gider). Kişinin başkasının aracına
@@ -717,6 +727,8 @@ type Querier interface {
 	// Her etkinlik için gidecekler ve organizatör (etkin üyeler, her biri bir
 	// kez); kanalı açan Go'da eklenir.
 	EventAudienceCounts(ctx context.Context, arg EventAudienceCountsParams) ([]EventAudienceCountsRow, error)
+	// Saklama işi: süresi dolan bekletme kendiliğinden kalkar.
+	ExpireLegalHolds(ctx context.Context, arg ExpireLegalHoldsParams) (int64, error)
 	// Temizlik: 24 saatte tamamlanmayan, 24 saattir reddedilmiş ve 7 gün
 	// içinde bağlanmamış görüntüler ile süresi dolan dışa aktarmalar silme
 	// kuyruğuna girer.
@@ -856,6 +868,7 @@ type Querier interface {
 	// Değer tayfanın ortak verisidir: hesap silinince kalır, ekleyen boşalır.
 	// Birleştirildiyse hedef değerin kimliği yer alır.
 	ExportVocabulary(ctx context.Context, arg ExportVocabularyParams) ([]ExportVocabularyRow, error)
+	ExtendLegalHold(ctx context.Context, arg ExtendLegalHoldParams) (int64, error)
 	FilterActiveMembers(ctx context.Context, arg FilterActiveMembersParams) ([]pgtype.UUID, error)
 	// Verilen kullanıcılardan hâlâ etkin üye olanlar (tek alıcılı bildirimler
 	// ve arka plan işlerinin seçtiği alıcılar).
@@ -1201,6 +1214,10 @@ type Querier interface {
 	// kullanıcı ve aralarında engel olan çift girmez. Hassas katılımlı türün
 	// etkinliği (sensitive_attendance, ADR-0037 §1) sayılmaz.
 	InsertFriendScores(ctx context.Context, arg InsertFriendScoresParams) (int64, error)
+	// Hedefin açık bekletmesi varsa yeni satır açılmaz (hedef başına bir açık
+	// bekletme); boş sonuç döner.
+	InsertLegalHold(ctx context.Context, arg InsertLegalHoldParams) ([]pgtype.UUID, error)
+	InsertLegalHoldNotice(ctx context.Context, arg InsertLegalHoldNoticeParams) error
 	InsertTayfaStats(ctx context.Context, arg InsertTayfaStatsParams) error
 	InsertUserStats(ctx context.Context, arg InsertUserStatsParams) error
 	// Davet edilenin bir sayfadaki davet bildirimleri için: o tayfadaki
@@ -1217,6 +1234,16 @@ type Querier interface {
 	// Katılımcının silinmiş ya da platform banlı olması (ADR-0038 §3).
 	JoinQRUserGone(ctx context.Context, userID pgtype.UUID) (bool, error)
 	LastScoreRound(ctx context.Context, arg LastScoreRoundParams) (int32, error)
+	// Delil dondurma ve yetkili makama bildirim kaydı (issue #378; ADR-0012,
+	// ADR-0049). Bekletmenin etkisi legal_hold_blocks() ile kalıcı silme,
+	// hesap silme, dosya silme ve şikâyet saklama sorgularındadır.
+	// Bekletmenin hedefi olarak bir içeriğin tayfası ve kalıcı silinince onu
+	// cascade ile götürecek üst kaydı. Silinmiş (henüz kalıcı silinmemiş)
+	// içerik de bulunur: delil çoğunlukla kaldırılmış içeriktir.
+	LegalHoldContent(ctx context.Context, arg LegalHoldContentParams) (LegalHoldContentRow, error)
+	// Panelin ve otomatik bekletmenin okuduğu şikâyet alanları.
+	LegalHoldReport(ctx context.Context, id pgtype.UUID) (LegalHoldReportRow, error)
+	LegalHoldTayfaExists(ctx context.Context, id pgtype.UUID) (bool, error)
 	// Aktif türlerin güncel tanımları.
 	ListActiveCatalogEventTypes(ctx context.Context) ([]ListActiveCatalogEventTypesRow, error)
 	// Etkin ödünçler (requested, approved, handed_over).
@@ -1452,7 +1479,10 @@ type Querier interface {
 	ListMembersPage(ctx context.Context, arg ListMembersPageParams) ([]ListMembersPageRow, error)
 	// Duruma göre üyeler; kullanıcı ID'sine göre sayfalanır.
 	ListMemberships(ctx context.Context, arg ListMembershipsParams) ([]ListMembershipsRow, error)
-	// Hesap silme (identity'nin user.deleted olayı, ADR-0009). Hepsi
+	// Hesap silme (identity'nin user.deleted olayı, ADR-0009). Kişiyle birlikte
+	// kalıcı silinen içerikten açık yasal bekletmedeki (ya da tayfası
+	// dondurulmuş) satırlar kalır (legal_hold_blocks, ADR-0049): yazar hesabını
+	// silerek delili yok edemez. Hepsi
 	// SetSystemJob('account_deletion') sonrası aynı transaction'da çalışır;
 	// memberships ve audit_logs trigger'ları yalnızca bu sistem işine izin
 	// verilen değişiklikleri kabul eder.
@@ -1529,11 +1559,18 @@ type Querier interface {
 	// ---------------------------------------------------------------------------
 	// 30 günlük kalıcı silme (v14 "Saklama süreleri", CLAUDE.md "Silme")
 	//
+	// Açık yasal bekletmedeki satırlar, tayfası bütünüyle dondurulmuş içerik ve
+	// bekletmedeki bir içeriğin üst kaydı (soru, etkinlik) atlanır
+	// (legal_hold_blocks, ADR-0049).
+	//
 	// Tayfa satırı silinince bağlı her şey foreign key'lerle (ON DELETE CASCADE)
 	// gider; memberships ve audit_logs trigger'ları tayfa satırı artık yokken
 	// silmeye izin verir (00001). Katılım geçmişi (user_activity_records) SET
 	// NULL ile kalır. İçerik tabloları parti parti silinir.
 	// ---------------------------------------------------------------------------
+	// Açık yasal bekletmesi olan tayfa (ya da içinde bekletmedeki bir şey
+	// olan tayfa) kalıcı silinmez (ADR-0049): cascade bekletmedekini de
+	// götürürdü.
 	ListPurgeableTayfas(ctx context.Context, arg ListPurgeableTayfasParams) ([]pgtype.UUID, error)
 	ListQuestionTags(ctx context.Context, arg ListQuestionTagsParams) ([]ListQuestionTagsRow, error)
 	// Yeniden eskiye, bir havuzda. İsteğe bağlı etiket, ders ve konu filtresi.
@@ -1693,6 +1730,7 @@ type Querier interface {
 	// transaction'da kontrol edilir, eşzamanlı son kullanımdan yalnızca biri
 	// ilerler.
 	LockInviteByHash(ctx context.Context, tokenHash []byte) (LockInviteByHashRow, error)
+	LockLegalHold(ctx context.Context, id pgtype.UUID) (LockLegalHoldRow, error)
 	// Aynı kullanıcının şimdi etkinliği açan istekleri (tayfa içi ve anlık)
 	// sırayla işlenir; kişi başı 1 açık şimdi etkinliği sınırı iki istekte
 	// birden aşılamaz. Kilit transaction bitince bırakılır.
@@ -1828,6 +1866,7 @@ type Querier interface {
 	// ezilmez. Başarısız tur son başarılı zamanı korur.
 	RecordJobRun(ctx context.Context, arg RecordJobRunParams) error
 	RejectPendingUpload(ctx context.Context, arg RejectPendingUploadParams) (int64, error)
+	ReleaseLegalHold(ctx context.Context, arg ReleaseLegalHoldParams) (int64, error)
 	// Sohbet mesajı fotoğrafını ya da ekini bıraktı (chat.media_released,
 	// ADR-0031): dosya hâlâ o mesaja bağlıysa silinir; değilse bir şey olmaz
 	// (tekrar gelen olay).

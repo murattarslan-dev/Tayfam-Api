@@ -746,6 +746,31 @@ type JobRun struct {
 	LastSucceededAt pgtype.Timestamptz
 }
 
+type LegalHold struct {
+	ID          pgtype.UUID
+	TargetType  string
+	TargetID    pgtype.UUID
+	TayfaID     pgtype.UUID
+	ParentID    pgtype.UUID
+	ReportID    pgtype.UUID
+	Category    string
+	Source      string
+	CreatedAt   pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+	ReleasedAt  pgtype.Timestamptz
+	ReleaseKind pgtype.Text
+}
+
+type LegalHoldNotice struct {
+	ID         pgtype.UUID
+	HoldID     pgtype.UUID
+	Kind       string
+	Authority  string
+	OccurredOn pgtype.Date
+	Reference  pgtype.Text
+	CreatedAt  pgtype.Timestamptz
+}
+
 type LibraryItem struct {
 	ID                  pgtype.UUID
 	TayfaID             pgtype.UUID

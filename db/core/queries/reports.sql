@@ -205,13 +205,15 @@ WHERE id IN (
   AND status = 'open' AND escalated_to_platform_at IS NULL AND created_at <= @created_before
 RETURNING id, tayfa_id, priority;
 
--- Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan kalır.
+-- Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan ve yasal
+-- bekletmedeki (ADR-0049) kalır.
 -- name: DeleteExpiredReports :execrows
 DELETE FROM reports
 WHERE id IN (
     SELECT r.id FROM reports r
     WHERE r.status = 'resolved' AND r.handled_at <= @handled_before
       AND (r.platform_status IS NULL OR r.platform_status <> 'open')
+      AND NOT legal_hold_blocks(r.id, r.tayfa_id)
     ORDER BY r.handled_at, r.id
     LIMIT @n
     FOR UPDATE SKIP LOCKED
@@ -242,7 +244,10 @@ WHERE id IN (
 -- name: ClearReportUserFields :exec
 UPDATE reports
 SET reporter_id         = NULLIF(reporter_id, @user_id),
-    subject_user_id     = NULLIF(subject_user_id, @user_id),
+    -- Yasal bekletmedeki şikâyette hakkında şikâyet edilen kişi kalır
+    -- (ADR-0049): delil kime ait olduğuyla birlikte saklanır.
+    subject_user_id     = CASE WHEN legal_hold_blocks(id, tayfa_id) THEN subject_user_id
+                               ELSE NULLIF(subject_user_id, @user_id) END,
     handled_by          = NULLIF(handled_by, @user_id),
     platform_handled_by = NULLIF(platform_handled_by, @user_id)
 WHERE reporter_id = @user_id OR subject_user_id = @user_id

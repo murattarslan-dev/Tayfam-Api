@@ -51,6 +51,11 @@ const (
 	AdminService_DecideModerationFlag_FullMethodName       = "/tayfam.core.v1.AdminService/DecideModerationFlag"
 	AdminService_ListBehaviorFlags_FullMethodName          = "/tayfam.core.v1.AdminService/ListBehaviorFlags"
 	AdminService_DecideBehaviorFlag_FullMethodName         = "/tayfam.core.v1.AdminService/DecideBehaviorFlag"
+	AdminService_ListLegalHolds_FullMethodName             = "/tayfam.core.v1.AdminService/ListLegalHolds"
+	AdminService_PlaceLegalHold_FullMethodName             = "/tayfam.core.v1.AdminService/PlaceLegalHold"
+	AdminService_ExtendLegalHold_FullMethodName            = "/tayfam.core.v1.AdminService/ExtendLegalHold"
+	AdminService_ReleaseLegalHold_FullMethodName           = "/tayfam.core.v1.AdminService/ReleaseLegalHold"
+	AdminService_AddLegalHoldNotice_FullMethodName         = "/tayfam.core.v1.AdminService/AddLegalHoldNotice"
 )
 
 // AdminServiceClient is the client API for AdminService service.
@@ -234,6 +239,42 @@ type AdminServiceClient interface {
 	//
 	// Errors: as DecideModerationFlag.
 	DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error)
+	// ListLegalHolds lists the active holds (the soonest to expire first),
+	// then the ended ones (the latest first); at most 200, with their notices.
+	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
+	// PlaceLegalHold holds a report's target (report_id; the reported
+	// content while core still has its row, the tayfa for a report about a
+	// tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+	// days days (0: the configured default; 1–3650). If the target is
+	// already held, nothing changes and that hold is returned (created
+	// false).
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+	// exactly one, or no such record; "category"; "days"),
+	// ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error)
+	// ExtendLegalHold sets an active hold's end to days days from now
+	// (1–3650; it may also shorten it).
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+	// "days"), and as PlaceLegalHold.
+	ExtendLegalHold(ctx context.Context, in *ExtendLegalHoldRequest, opts ...grpc.CallOption) (*ExtendLegalHoldResponse, error)
+	// ReleaseLegalHold ends an active hold. What it kept is deleted by the
+	// next purge if it was deleted.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+	// as PlaceLegalHold.
+	ReleaseLegalHold(ctx context.Context, in *ReleaseLegalHoldRequest, opts ...grpc.CallOption) (*ReleaseLegalHoldResponse, error)
+	// AddLegalHoldNotice records a report to an authority, an authority's
+	// written request or a delivery of the requested data, on a hold
+	// (active or ended). The platform audit entry
+	// (legal_hold.authority_report) records who and why; the kind, the
+	// authority, the date and the reference are kept on the notice.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+	// "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+	// "reference": at most 100 characters, one line), and as PlaceLegalHold.
+	AddLegalHoldNotice(ctx context.Context, in *AddLegalHoldNoticeRequest, opts ...grpc.CallOption) (*AddLegalHoldNoticeResponse, error)
 }
 
 type adminServiceClient struct {
@@ -564,6 +605,56 @@ func (c *adminServiceClient) DecideBehaviorFlag(ctx context.Context, in *DecideB
 	return out, nil
 }
 
+func (c *adminServiceClient) ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLegalHoldsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListLegalHolds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaceLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_PlaceLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ExtendLegalHold(ctx context.Context, in *ExtendLegalHoldRequest, opts ...grpc.CallOption) (*ExtendLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtendLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_ExtendLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ReleaseLegalHold(ctx context.Context, in *ReleaseLegalHoldRequest, opts ...grpc.CallOption) (*ReleaseLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_ReleaseLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) AddLegalHoldNotice(ctx context.Context, in *AddLegalHoldNoticeRequest, opts ...grpc.CallOption) (*AddLegalHoldNoticeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddLegalHoldNoticeResponse)
+	err := c.cc.Invoke(ctx, AdminService_AddLegalHoldNotice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AdminServiceServer is the server API for AdminService service.
 // All implementations must embed UnimplementedAdminServiceServer
 // for forward compatibility.
@@ -745,6 +836,42 @@ type AdminServiceServer interface {
 	//
 	// Errors: as DecideModerationFlag.
 	DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error)
+	// ListLegalHolds lists the active holds (the soonest to expire first),
+	// then the ended ones (the latest first); at most 200, with their notices.
+	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
+	// PlaceLegalHold holds a report's target (report_id; the reported
+	// content while core still has its row, the tayfa for a report about a
+	// tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+	// days days (0: the configured default; 1–3650). If the target is
+	// already held, nothing changes and that hold is returned (created
+	// false).
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+	// exactly one, or no such record; "category"; "days"),
+	// ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error)
+	// ExtendLegalHold sets an active hold's end to days days from now
+	// (1–3650; it may also shorten it).
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+	// "days"), and as PlaceLegalHold.
+	ExtendLegalHold(context.Context, *ExtendLegalHoldRequest) (*ExtendLegalHoldResponse, error)
+	// ReleaseLegalHold ends an active hold. What it kept is deleted by the
+	// next purge if it was deleted.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+	// as PlaceLegalHold.
+	ReleaseLegalHold(context.Context, *ReleaseLegalHoldRequest) (*ReleaseLegalHoldResponse, error)
+	// AddLegalHoldNotice records a report to an authority, an authority's
+	// written request or a delivery of the requested data, on a hold
+	// (active or ended). The platform audit entry
+	// (legal_hold.authority_report) records who and why; the kind, the
+	// authority, the date and the reference are kept on the notice.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+	// "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+	// "reference": at most 100 characters, one line), and as PlaceLegalHold.
+	AddLegalHoldNotice(context.Context, *AddLegalHoldNoticeRequest) (*AddLegalHoldNoticeResponse, error)
 	mustEmbedUnimplementedAdminServiceServer()
 }
 
@@ -850,6 +977,21 @@ func (UnimplementedAdminServiceServer) ListBehaviorFlags(context.Context, *ListB
 }
 func (UnimplementedAdminServiceServer) DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DecideBehaviorFlag not implemented")
+}
+func (UnimplementedAdminServiceServer) ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLegalHolds not implemented")
+}
+func (UnimplementedAdminServiceServer) PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlaceLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) ExtendLegalHold(context.Context, *ExtendLegalHoldRequest) (*ExtendLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExtendLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) ReleaseLegalHold(context.Context, *ReleaseLegalHoldRequest) (*ReleaseLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) AddLegalHoldNotice(context.Context, *AddLegalHoldNoticeRequest) (*AddLegalHoldNoticeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddLegalHoldNotice not implemented")
 }
 func (UnimplementedAdminServiceServer) mustEmbedUnimplementedAdminServiceServer() {}
 func (UnimplementedAdminServiceServer) testEmbeddedByValue()                      {}
@@ -1448,6 +1590,96 @@ func _AdminService_DecideBehaviorFlag_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminService_ListLegalHolds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLegalHoldsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListLegalHolds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListLegalHolds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListLegalHolds(ctx, req.(*ListLegalHoldsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_PlaceLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlaceLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).PlaceLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_PlaceLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).PlaceLegalHold(ctx, req.(*PlaceLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ExtendLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtendLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ExtendLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ExtendLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ExtendLegalHold(ctx, req.(*ExtendLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ReleaseLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ReleaseLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ReleaseLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ReleaseLegalHold(ctx, req.(*ReleaseLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_AddLegalHoldNotice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddLegalHoldNoticeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).AddLegalHoldNotice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_AddLegalHoldNotice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).AddLegalHoldNotice(ctx, req.(*AddLegalHoldNoticeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AdminService_ServiceDesc is the grpc.ServiceDesc for AdminService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1582,6 +1814,26 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecideBehaviorFlag",
 			Handler:    _AdminService_DecideBehaviorFlag_Handler,
+		},
+		{
+			MethodName: "ListLegalHolds",
+			Handler:    _AdminService_ListLegalHolds_Handler,
+		},
+		{
+			MethodName: "PlaceLegalHold",
+			Handler:    _AdminService_PlaceLegalHold_Handler,
+		},
+		{
+			MethodName: "ExtendLegalHold",
+			Handler:    _AdminService_ExtendLegalHold_Handler,
+		},
+		{
+			MethodName: "ReleaseLegalHold",
+			Handler:    _AdminService_ReleaseLegalHold_Handler,
+		},
+		{
+			MethodName: "AddLegalHoldNotice",
+			Handler:    _AdminService_AddLegalHoldNotice_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

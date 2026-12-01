@@ -56,6 +56,7 @@ yerine yenisi yazılır ve eskisinin durumu "Yerine geçildi: ADR-XXXX" olur.
 | [0046](0046-pilot-oncesi-sifirlama.md) | Pilot öncesi prod sıfırlama (bir kerelik, servis başına SQL betiği) | Kabul edildi |
 | [0047](0047-kelime-filtresi.md) | Meta veri kelime filtresi (moderation_terms, moderation_flags) | Kabul edildi |
 | [0048](0048-davranis-sinyalleri.md) | Davranış sinyalleri günlük işi (behavior_flags) | Önerildi |
+| [0049](0049-delil-dondurma.md) | Delil dondurma (legal_holds) ve yetkili makam kaydı | Önerildi |
 
 Ürün kararları (kavram modeli, özellikler, KVKK metni, platform yönetim
 paneli) claude.ai "Tayfam" projesinin `tayfam/` dokümanlarındadır (2026-11-26'ya

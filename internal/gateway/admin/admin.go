@@ -184,6 +184,12 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	change("POST /moderasyon/isaretler/{id}/karar", h.decideModerationFlag)
 	page("GET /davranis", h.behaviorPage)
 	change("POST /davranis/isaretler/{id}/karar", h.decideBehaviorFlag)
+	page("GET /delil", h.legalHoldsPage)
+	change("POST /delil/sikayet/{id}", h.placeHoldFromReport)
+	change("POST /delil/tayfa/{id}", h.placeHoldOnTayfa)
+	change("POST /delil/bekletmeler/{id}/uzat", h.extendHold)
+	change("POST /delil/bekletmeler/{id}/kaldir", h.releaseHold)
+	change("POST /delil/bekletmeler/{id}/kayit", h.addHoldNotice)
 	mux.HandleFunc("/", httpx.NotFound)
 	return httpx.Chain(mux, securityHeaders, h.requireAccess, h.sameOrigin, withCSRFSlot), nil
 }
