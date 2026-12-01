@@ -478,7 +478,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			t.Errorf("sözleşmedeki %s %s sunulmuyor (%d)", m[1], path, w.Code)
 		}
 	}
-	if ops != 40 {
+	if ops != 42 {
 		t.Fatalf("sözleşmede %d işlem bulundu", ops)
 	}
 }

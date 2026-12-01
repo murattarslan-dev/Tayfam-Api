@@ -166,8 +166,11 @@ func ValidReason(reason string) bool {
 // the action's other writes (outbox events last).
 func audit(ctx context.Context, q *store.Queries, c Caller, tayfa id.ID, action, targetType string, target id.ID, reason string, extra map[string]string) error {
 	p := map[string]any{
-		"action": action, "target_type": targetType, "target_id": target.String(),
-		"reason": reason, "admin_session_id": c.Session.String(),
+		"action": action, "reason": reason, "admin_session_id": c.Session.String(),
+	}
+	// An entry without a target (targetType empty) carries no target.
+	if targetType != "" {
+		p["target_type"], p["target_id"] = targetType, target.String()
 	}
 	if tayfa != (id.ID{}) {
 		p["tayfa_id"] = tayfa.String()

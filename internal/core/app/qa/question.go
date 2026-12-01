@@ -13,6 +13,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -67,9 +68,6 @@ func (s *Service) CreateQuestion(ctx context.Context, user, tayfa id.ID, in Crea
 		if body == "" && len(photos) == 0 {
 			return Question{}, apperr.Validation(FieldBody)
 		}
-		if err := checkTerms(body); err != nil {
-			return Question{}, err
-		}
 	}
 	tags, err := cleanTags(in.Tags)
 	if err != nil {
@@ -119,6 +117,9 @@ func (s *Service) CreateQuestion(ctx context.Context, user, tayfa id.ID, in Crea
 		}
 		if err := q.CreateQuestion(ctx, p); err != nil {
 			return fmt.Errorf("soru: %w", err)
+		}
+		if err := checkTerms(ctx, w, tayfa, moderation.TargetQuestion, qid, title, body); err != nil {
+			return err
 		}
 		if err := setTags(ctx, q, tayfa, qid, tagIDs); err != nil {
 			return err
@@ -259,9 +260,6 @@ func (s *Service) UpdateQuestion(ctx context.Context, user, tayfa, question id.I
 			if body == "" && len(photos) == 0 {
 				return apperr.Validation(FieldBody)
 			}
-			if err := checkTerms(body); err != nil {
-				return err
-			}
 		}
 		if len(changed) > 0 {
 			p := store.UpdateQuestionContentParams{
@@ -275,6 +273,10 @@ func (s *Service) UpdateQuestion(ctx context.Context, user, tayfa, question id.I
 			}
 			if n != 1 {
 				return apperr.ErrQuestionNotFound
+			}
+			if err := checkTerms(ctx, w, tayfa, moderation.TargetQuestion, question,
+				moderation.Changed(row.Title, title), moderation.Changed(row.Body, body)); err != nil {
+				return err
 			}
 		}
 		if set[FieldTags] {

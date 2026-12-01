@@ -49,6 +49,8 @@ const (
 	AdminService_RemoveModerationTerm_FullMethodName       = "/tayfam.core.v1.AdminService/RemoveModerationTerm"
 	AdminService_ListModerationFlags_FullMethodName        = "/tayfam.core.v1.AdminService/ListModerationFlags"
 	AdminService_DecideModerationFlag_FullMethodName       = "/tayfam.core.v1.AdminService/DecideModerationFlag"
+	AdminService_ListBehaviorFlags_FullMethodName          = "/tayfam.core.v1.AdminService/ListBehaviorFlags"
+	AdminService_DecideBehaviorFlag_FullMethodName         = "/tayfam.core.v1.AdminService/DecideBehaviorFlag"
 	AdminService_ListLegalHolds_FullMethodName             = "/tayfam.core.v1.AdminService/ListLegalHolds"
 	AdminService_PlaceLegalHold_FullMethodName             = "/tayfam.core.v1.AdminService/PlaceLegalHold"
 	AdminService_ExtendLegalHold_FullMethodName            = "/tayfam.core.v1.AdminService/ExtendLegalHold"
@@ -73,9 +75,13 @@ const (
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item and the title and
-// description of an event the term check flagged (ListModerationFlags,
-// ADR-0047). Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -210,15 +216,29 @@ type AdminServiceClient interface {
 	// ListModerationFlags lists the open flags, oldest first, at most 200,
 	// with the target's current text, the categories that matched and the
 	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
 	ListModerationFlags(ctx context.Context, in *ListModerationFlagsRequest, opts ...grpc.CallOption) (*ListModerationFlagsResponse, error)
 	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
 	// ACTIONED (the administrator acted, for example suspended the tayfa).
-	// Either way the target shows in Keşfet again if the listing rules hold.
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
 	//
 	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
 	// "decision"), ERROR_REASON_REASON_REQUIRED,
 	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
 	DecideModerationFlag(ctx context.Context, in *DecideModerationFlagRequest, opts ...grpc.CallOption) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error)
 	// ListLegalHolds lists the active holds (the soonest to expire first),
 	// then the ended ones (the latest first); at most 200, with their notices.
 	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
@@ -565,6 +585,26 @@ func (c *adminServiceClient) DecideModerationFlag(ctx context.Context, in *Decid
 	return out, nil
 }
 
+func (c *adminServiceClient) ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBehaviorFlagsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListBehaviorFlags_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideBehaviorFlagResponse)
+	err := c.cc.Invoke(ctx, AdminService_DecideBehaviorFlag_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *adminServiceClient) ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListLegalHoldsResponse)
@@ -632,9 +672,13 @@ func (c *adminServiceClient) AddLegalHoldNotice(ctx context.Context, in *AddLega
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item and the title and
-// description of an event the term check flagged (ListModerationFlags,
-// ADR-0047). Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -769,15 +813,29 @@ type AdminServiceServer interface {
 	// ListModerationFlags lists the open flags, oldest first, at most 200,
 	// with the target's current text, the categories that matched and the
 	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
 	ListModerationFlags(context.Context, *ListModerationFlagsRequest) (*ListModerationFlagsResponse, error)
 	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
 	// ACTIONED (the administrator acted, for example suspended the tayfa).
-	// Either way the target shows in Keşfet again if the listing rules hold.
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
 	//
 	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
 	// "decision"), ERROR_REASON_REASON_REQUIRED,
 	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
 	DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error)
 	// ListLegalHolds lists the active holds (the soonest to expire first),
 	// then the ended ones (the latest first); at most 200, with their notices.
 	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
@@ -913,6 +971,12 @@ func (UnimplementedAdminServiceServer) ListModerationFlags(context.Context, *Lis
 }
 func (UnimplementedAdminServiceServer) DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DecideModerationFlag not implemented")
+}
+func (UnimplementedAdminServiceServer) ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBehaviorFlags not implemented")
+}
+func (UnimplementedAdminServiceServer) DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideBehaviorFlag not implemented")
 }
 func (UnimplementedAdminServiceServer) ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListLegalHolds not implemented")
@@ -1490,6 +1554,42 @@ func _AdminService_DecideModerationFlag_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminService_ListBehaviorFlags_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBehaviorFlagsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListBehaviorFlags_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, req.(*ListBehaviorFlagsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DecideBehaviorFlag_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideBehaviorFlagRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DecideBehaviorFlag_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, req.(*DecideBehaviorFlagRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AdminService_ListLegalHolds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListLegalHoldsRequest)
 	if err := dec(in); err != nil {
@@ -1706,6 +1806,14 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecideModerationFlag",
 			Handler:    _AdminService_DecideModerationFlag_Handler,
+		},
+		{
+			MethodName: "ListBehaviorFlags",
+			Handler:    _AdminService_ListBehaviorFlags_Handler,
+		},
+		{
+			MethodName: "DecideBehaviorFlag",
+			Handler:    _AdminService_DecideBehaviorFlag_Handler,
 		},
 		{
 			MethodName: "ListLegalHolds",

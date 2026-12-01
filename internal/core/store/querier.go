@@ -44,6 +44,7 @@ type Querier interface {
 	// Panel kararı maskeyi kaldırır.
 	AdminApproveDiscover(ctx context.Context, arg AdminApproveDiscoverParams) (int64, error)
 	AdminBumpCatalogVersion(ctx context.Context) (int64, error)
+	AdminDecideBehaviorFlag(ctx context.Context, arg AdminDecideBehaviorFlagParams) (int64, error)
 	AdminDecideModerationFlag(ctx context.Context, arg AdminDecideModerationFlagParams) (int64, error)
 	// Platform kararı. Tayfada henüz açıksa şikâyet de çözülür (çözen tayfa
 	// yetkilisi değil: handled_by boş kalır).
@@ -64,6 +65,9 @@ type Querier interface {
 	AdminDeleteQuestion(ctx context.Context, arg AdminDeleteQuestionParams) (int64, error)
 	// 72 saat beklemeden soft delete; 30 gün sonra mevcut iş kalıcı siler.
 	AdminDeleteTayfa(ctx context.Context, arg AdminDeleteTayfaParams) (int64, error)
+	// Garaj aracı işaretinin kararı denetim kaydında aracın sahibini hedef
+	// gösterir (identity'nin hedef türleri arasında araç yoktur).
+	AdminGarageVehicleOwner(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// Şikâyet edilen öğe, yalnızca o öğe. Konum ve oy alanları seçilmez.
 	AdminGetAnnouncement(ctx context.Context, arg AdminGetAnnouncementParams) (AdminGetAnnouncementRow, error)
 	AdminGetAnswer(ctx context.Context, arg AdminGetAnswerParams) (AdminGetAnswerRow, error)
@@ -110,6 +114,10 @@ type Querier interface {
 	AdminInsertCatalogStudyTag(ctx context.Context, arg AdminInsertCatalogStudyTagParams) error
 	AdminInsertModerationTerm(ctx context.Context, arg AdminInsertModerationTermParams) (int64, error)
 	AdminInsertScorePreset(ctx context.Context, arg AdminInsertScorePresetParams) error
+	// Panel.
+	// Açık işaretler, eskiden yeniye, en fazla 200; tayfanın adı ve durumu ya
+	// da kişinin görünen adı.
+	AdminListBehaviorFlags(ctx context.Context) ([]AdminListBehaviorFlagsRow, error)
 	AdminListBlockedDomains(ctx context.Context) ([]AdminListBlockedDomainsRow, error)
 	// Emekliler dahil bütün türlerin güncel hali.
 	AdminListCatalogEventTypes(ctx context.Context) ([]AdminListCatalogEventTypesRow, error)
@@ -123,9 +131,10 @@ type Querier interface {
 	// Panel: önce açık bekletmeler (süresi en yakın önce), sonra bitenler (en
 	// yeni önce); en fazla 200.
 	AdminListLegalHolds(ctx context.Context) ([]AdminListLegalHoldsRow, error)
-	// Açık işaretler, eskiden yeniye, en fazla 200. Hedefin güncel metni
-	// gösterilir; silinmiş (henüz kalıcı silinmemiş) hedef de listelenir ki
-	// işaret kapatılabilsin.
+	// Açık işaretler, eskiden yeniye, en fazla 200. Tayfa ve etkinlik
+	// hedeflerinin güncel metni burada; diğer türlerin metni
+	// AdminModerationTargetTexts ile okunur. Silinmiş (henüz kalıcı
+	// silinmemiş) hedef de listelenir ki işaret kapatılabilsin.
 	AdminListModerationFlags(ctx context.Context) ([]AdminListModerationFlagsRow, error)
 	// Panel.
 	AdminListModerationTerms(ctx context.Context) ([]ModerationTerm, error)
@@ -139,6 +148,7 @@ type Querier interface {
 	// sınıflandırma, serbest metin değil). 365 günlük saklamadan sonra boştur.
 	AdminListTayfaMembers(ctx context.Context, arg AdminListTayfaMembersParams) ([]AdminListTayfaMembersRow, error)
 	AdminListUserTayfas(ctx context.Context, userID pgtype.UUID) ([]AdminListUserTayfasRow, error)
+	AdminLockBehaviorFlag(ctx context.Context, id pgtype.UUID) (AdminLockBehaviorFlagRow, error)
 	// Platform panelinde katalog yönetimi (issue #262; ADR-0025 §7, ADR-0039
 	// §1, ADR-0040 §3 ve §5). Yalnızca internal/core/app/admin çağırır; her
 	// yazma, katalog satırı kilitlenmiş bir transaction'da, doğrulamadan sonra
@@ -152,6 +162,10 @@ type Querier interface {
 	AdminLockTayfa(ctx context.Context, id pgtype.UUID) (AdminLockTayfaRow, error)
 	AdminLockTayfaDiscover(ctx context.Context, tayfaID pgtype.UUID) (string, error)
 	AdminMemberRole(ctx context.Context, arg AdminMemberRoleParams) (AdminMemberRoleRow, error)
+	// İkinci aşamanın hedef türlerinin güncel metni (ADR-0047 ek): hedef
+	// başına alan alan bir satır. Satırı olmayan hedef kalıcı silinmiştir.
+	// `deleted`: hedef silinmiş ya da geri çekilmiş (metni boşalmış olabilir).
+	AdminModerationTargetTexts(ctx context.Context, arg AdminModerationTargetTextsParams) ([]AdminModerationTargetTextsRow, error)
 	AdminRejectDiscover(ctx context.Context, arg AdminRejectDiscoverParams) (int64, error)
 	// Platform yönetim paneli (issue #104 2. aşama, ADR-0008). Yalnızca
 	// internal/core/app/admin kullanır; her çağrıdan önce admin token'ı ve
@@ -530,6 +544,8 @@ type Querier interface {
 	DeleteMaterial(ctx context.Context, arg DeleteMaterialParams) (int64, error)
 	// Ayrılma, çıkarma, başvuru reddi, ban kaldırma.
 	DeleteMembership(ctx context.Context, arg DeleteMembershipParams) (int64, error)
+	// Kapanmış işaretler kararından bir yıl sonra silinir.
+	DeleteOldBehaviorFlags(ctx context.Context, decidedBefore pgtype.Timestamptz) (int64, error)
 	// İşaret ayrılıştan 30 gün sonra gerekmez.
 	DeleteOldDiscoverJoins(ctx context.Context, before pgtype.Timestamptz) (int64, error)
 	DeleteOldEventFeedback(ctx context.Context, before pgtype.Timestamptz) (int64, error)
@@ -584,6 +600,8 @@ type Querier interface {
 	// rozetleri tayfanındır, kalır.
 	DeleteUserBadges(ctx context.Context, userID pgtype.UUID) error
 	DeleteUserBan(ctx context.Context, userID pgtype.UUID) error
+	// Hesap silme (user.deleted): kişi hedefli işaretler.
+	DeleteUserBehaviorFlags(ctx context.Context, userID pgtype.UUID) error
 	DeleteUserBlocks(ctx context.Context, userID pgtype.UUID) error
 	// Elle seçildiği kutlama kazananlığı kişiye aittir; kişiyle birlikte silinir.
 	// İlan ettiği kutlama kalır, ilan eden boşalır (issue #255).
@@ -1973,6 +1991,29 @@ type Querier interface {
 	// üyeliğinin başlangıcı; ortak tayfa yoksa NULL. Canlı tayfa: silinmemiş,
 	// askıya alınmamış, silme talebi beklemeyen ve arşivlenmemiş tayfa.
 	SharedTayfaSenderJoinedAt(ctx context.Context, arg SharedTayfaSenderJoinedAtParams) (pgtype.Timestamptz, error)
+	// Toplu çıkış ya da yönetici engeli: pencerenin başında en az min_members
+	// üyesi olan (bugünkü aktif üyeler + pencerede ayrılanlar) tayfada
+	// ayrılanlar yüzde min_departure_percent'ten fazla, ya da aynı aktif
+	// yöneticiyi engelleyen üye (ya da pencerede ayrılmış eski üye) sayısı en
+	// az min_admin_blockers.
+	SignalDepartures(ctx context.Context, arg SignalDeparturesParams) ([]SignalDeparturesRow, error)
+	// Yeni hesaplarla hızlı büyüme: en az min_members aktif üyesi olan ve
+	// pencerede en az min_joins katılım alan tayfada pencerede katılanların yüzde min_new_percent'inden fazlasının
+	// hesabı new_account_floor'dan sonra açılmış (kimlikler UUIDv7'dir; kimlik
+	// açılış zamanına göre sıralanır). Kurucu sayılmaz.
+	SignalGrowth(ctx context.Context, arg SignalGrowthParams) ([]SignalGrowthRow, error)
+	// Davranış sinyalleri (T-15; ADR-0012 "Kötüye kullanım tespiti", ADR-0048).
+	// Sinyaller yalnızca sayılardır: içerik, metin ya da kişi listesi okunmaz
+	// ve log'a yazılmaz. Bir hedefin son kapanmış işaretinden önce olan şeyler
+	// o hedef için sayılmaz (panel "sorun yok" dedikten sonra sayım sıfırdan
+	// başlar).
+	// Çoklu şikâyet (tayfa): pencerede tayfada (tayfanın kendisi ya da
+	// içeriği) şikâyette bulunan farklı kişi sayısı.
+	SignalReports(ctx context.Context, arg SignalReportsParams) ([]SignalReportsRow, error)
+	// Çoklu şikâyet (kullanıcı): pencerede kişiyi ya da yazdığı içeriği
+	// şikâyet eden farklı kişi sayısı (subject_user_id). Hesabı silinmiş kişi
+	// sayılmaz.
+	SignalUserReports(ctx context.Context, arg SignalUserReportsParams) ([]SignalUserReportsRow, error)
 	// ---------------------------------------------------------------------------
 	// 72 saatlik tayfa silme (v14 "Tayfa silmede bekleme")
 	// ---------------------------------------------------------------------------
@@ -2042,16 +2083,25 @@ type Querier interface {
 	// Kişi başına bir oy; yeniden vermek öncekinin yerine geçer.
 	UpsertEventVote(ctx context.Context, arg UpsertEventVoteParams) error
 	// Yeni eşleşme hedefin açık işaretine eklenir; açık işaret yoksa yenisi
-	// açılır. Kategoriler sıralı ve tekildir.
+	// açılır. Kategoriler sıralı ve tekildir. Hedef türü ve kimliği
+	// (target_type, target_id) işareti tanımlar; tayfa ve etkinlik bağlamdır
+	// (garaj aracında tayfa yoktur).
 	UpsertModerationFlag(ctx context.Context, arg UpsertModerationFlagParams) error
 	// Alarm gittiyse değişmez (0 satır).
 	UpsertSafetyContact(ctx context.Context, arg UpsertSafetyContactParams) (int64, error)
 	// Verilmeyen alan (NULL) olduğu gibi kalır; satır yoksa varsayılanlardan
 	// açılır.
 	UpsertSocialSettings(ctx context.Context, arg UpsertSocialSettingsParams) (UpsertSocialSettingsRow, error)
+	// Tayfa sinyali tayfanın açık işaretine eklenir; açık işaret yoksa yenisi
+	// açılır. Sinyaller sıralı ve tekildir; sayılar en yüksek görülen değerdir.
+	UpsertTayfaBehaviorFlag(ctx context.Context, arg UpsertTayfaBehaviorFlagParams) error
 	// Takımı sırasında yazar; o sırada takım varsa kimliği korunur, adı
 	// değişir.
 	UpsertTeam(ctx context.Context, arg UpsertTeamParams) (pgtype.UUID, error)
+	// Kişi sinyali (şikâyet ya da chat'in istek sayımı). Hesabı silinmiş kişi
+	// işaretlenmez. counted_since verilirse (chat'in penceresi) kararı ondan
+	// sonra verilmiş kişi de işaretlenmez.
+	UpsertUserBehaviorFlag(ctx context.Context, arg UpsertUserBehaviorFlagParams) (int64, error)
 	// Profil kopyası (ADR-0009). Yalnızca UserEventService yazar.
 	// Daha yeni bir olay uygulanmışsa ya da profil silinmişse değişmez; etkilenen
 	// satır 0 olur.

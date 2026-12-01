@@ -23,6 +23,7 @@ func templateFuncs() template.FuncMap {
 		"action":     actionLabel,
 		"targetType": targetTypeLabel,
 		"job":        jobLabel,
+		"textField":  textFieldLabel,
 		"htmx":       func() string { return HTMXPath },
 		"activeMember": func(m *corev1.AdminMember) bool {
 			return m.GetStatus() == corev1.MembershipStatus_MEMBERSHIP_STATUS_ACTIVE
@@ -108,6 +109,17 @@ func label(v any) string {
 		case corev1.MembershipStatus_MEMBERSHIP_STATUS_BANNED:
 			return "Tayfadan yasaklı"
 		}
+	case corev1.BehaviorSignal:
+		switch x {
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_REPORTS:
+			return "Çoklu şikâyet"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_GROWTH:
+			return "Yeni hesaplarla hızlı büyüme"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DEPARTURES:
+			return "Toplu çıkış / yönetici engeli"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DM_REQUESTS:
+			return "Yabancılara toplu mesaj isteği"
+		}
 	case corev1.ReportTargetType:
 		return targetLabel(x)
 	case corev1.ReportReason:
@@ -176,6 +188,33 @@ func label(v any) string {
 			return "Silah"
 		case corev1.ModerationCategory_MODERATION_CATEGORY_OTHER:
 			return "Diğer"
+		}
+	case corev1.ModerationTargetType:
+		switch x {
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAYFA:
+			return "Tayfa"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT:
+			return "Etkinlik"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_QUESTION:
+			return "Soru"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_ANSWER:
+			return "Cevap"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_LIBRARY_ITEM:
+			return "Kütüphane kalemi"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_MATERIAL:
+			return "Materyal"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_GARAGE_VEHICLE:
+			return "Garaj aracı"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_GUEST:
+			return "Misafir takma adı"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_VOTE_OPTION:
+			return "Oylama seçeneği"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_QUESTION:
+			return "Etkinlik sorusu"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_DAILY_ITEM:
+			return "Günlük"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN:
+			return "Ana sayfa geri sayımı"
 		}
 	case corev1.LegalHoldTarget:
 		return legalHoldTargetLabel(x)
@@ -268,6 +307,38 @@ func legalHoldTargetLabel(t corev1.LegalHoldTarget) string {
 		return "Garaj aracı"
 	}
 	return "—"
+}
+
+// textFieldLabel is the Turkish name of a flagged text's field
+// (ModerationText.field).
+func textFieldLabel(field string) string {
+	switch field {
+	case "name":
+		return "Ad"
+	case "description":
+		return "Açıklama"
+	case "title":
+		return "Başlık"
+	case "body":
+		return "Metin"
+	case "note":
+		return "Not"
+	case "url":
+		return "Bağlantı"
+	case "make":
+		return "Marka"
+	case "model":
+		return "Model"
+	case "color":
+		return "Renk"
+	case "nickname":
+		return "Takma ad"
+	case "label":
+		return "Seçenek"
+	case "attribution":
+		return "Kaynak"
+	}
+	return field
 }
 
 func targetLabel(t corev1.ReportTargetType) string {

@@ -349,3 +349,58 @@ func TestNotifiedReachesRecipients(t *testing.T) {
 		t.Fatal("alıcı olmayana bildirim gitti")
 	}
 }
+
+// lockProbeConn records, for each frame, whether the hub's lock was held
+// while it was delivered. Deliver runs on the goroutine that holds the lock
+// (if any), so TryLock fails exactly when the frame is queued under it.
+type lockProbeConn struct {
+	fakeConn
+	h      *Hub
+	locked []bool
+}
+
+func (c *lockProbeConn) Deliver(e Event) {
+	held := !c.h.mu.TryLock()
+	if !held {
+		c.h.mu.Unlock()
+	}
+	c.mu.Lock()
+	c.locked = append(c.locked, held)
+	c.mu.Unlock()
+	c.fakeConn.Deliver(e)
+}
+
+// A cut subscription or watch and its frame are one step (T-47): while
+// the cut released the lock before delivering, a reader that saw the
+// subscription gone could miss the frame (TestRoleDropCutsStaffSubscription
+// read sebep ""), and a subscribe the client sent in between was
+// acknowledged before a stale unsubscribed/unwatched frame.
+func TestCutDeliversFrameUnderHubLock(t *testing.T) {
+	e := newLiveEnv(t)
+	u, tf, ch, ev := id.New(), id.New(), id.New(), id.New()
+	c := &lockProbeConn{h: e.hub}
+	m := mustAdmit(t, e.hub, u, id.New(), c)
+	if err := e.live.Subscribe(ctx, m, tf, ch); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.hub.watch(m, tf, ev, e.hub.generation(tf)); err != nil {
+		t.Fatal(err)
+	}
+	e.live.cut(sub{m: m, tayfa: tf, channel: ch}, ReasonAccessLost)
+	e.live.cut(sub{m: m, tayfa: tf, channel: ev, watch: true}, ReasonAccessLost)
+	// Cutting again finds nothing and sends nothing.
+	e.live.cut(sub{m: m, tayfa: tf, channel: ch}, ReasonAccessLost)
+	e.live.cut(sub{m: m, tayfa: tf, channel: ev, watch: true}, ReasonAccessLost)
+
+	got := c.got()
+	if len(got) != 2 || got[0].Type != EventUnsubscribed || got[1].Type != EventUnwatched {
+		t.Fatalf("çerçeveler: %v", got)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, held := range c.locked {
+		if !held {
+			t.Fatalf("%s çerçevesi hub kilidi dışında gönderildi", got[i].Type)
+		}
+	}
+}

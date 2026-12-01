@@ -511,6 +511,26 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Change" }
       responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
 
+  /davranis:
+    get:
+      operationId: adminBehaviorFlags
+      summary: Davranış sinyalleri kuyruğu (açık işaretler, eskiden yeniye, en fazla 200; T-15, ADR-0048)
+      description: |
+        Yalnızca sayılar: sinyaller, görülen en yüksek sayılar, tayfanın adı,
+        aktif üye sayısı ve durumu ya da kişinin görünen adı. İçerik,
+        şikâyet edenler, ayrılanlar ve mesaj isteklerinin alıcıları görünmez.
+      responses:
+        "200": { $ref: "#/components/responses/Page" }
+        "303": { description: /giris }
+
+  /davranis/isaretler/{id}/karar:
+    post:
+      operationId: adminDecideBehaviorFlag
+      summary: Davranış işaretini kapatır (sorun yok ya da işlem yapıldı); karardan önceki olaylar o hedef için bir daha sayılmaz
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
   /delil:
     get:
       operationId: adminLegalHolds

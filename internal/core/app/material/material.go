@@ -64,6 +64,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/material/link"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -206,11 +207,12 @@ func CleanTitle(s string) (string, bool) {
 	return t, true
 }
 
-// checkTerms is the one place a material meets the abuse term check
-// (ADR-0012; ADR-0040 §3: "kötüye kullanım filtresi", the link too). The
-// term list and its check are not in core yet; when they come, the title
-// and the link are checked here and nowhere else.
-func checkTerms(...string) error { return nil }
+// checkTerms runs a material's title and link written now through the term
+// check (ADR-0012, ADR-0047 "Ek: ikinci aşama"; ADR-0040 §3: "kötüye
+// kullanım filtresi", the link too). A match never refuses the write.
+func checkTerms(ctx context.Context, sc *component.TayfaScope, material id.ID, texts ...string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Kind: moderation.TargetMaterial, ID: material}, sc.Now, texts...)
+}
 
 // cleanPhotos checks note photos: 1–MaxPhotos, no repeats; the order is
 // kept.
@@ -258,9 +260,6 @@ func clean(kind string, in Input) (Input, link.Link, error) {
 			return Input{}, link.Link{}, err
 		}
 		out.Photos = photos
-	}
-	if err := checkTerms(out.Title, out.URL); err != nil {
-		return Input{}, link.Link{}, err
 	}
 	return out, l, nil
 }
@@ -565,6 +564,9 @@ func (s *Service) Create(ctx context.Context, user, tayfa id.ID, in Input, clien
 		}); err != nil {
 			return fmt.Errorf("materyal ekleme: %w", err)
 		}
+		if err := checkTerms(ctx, sc, material, c.Title, l.URL); err != nil {
+			return err
+		}
 		return sc.Audit(ctx, AuditCreated, txn.Target{Type: targetType, ID: material}, map[string]any{"kind": c.Kind})
 	})
 	if err != nil {
@@ -637,6 +639,9 @@ func (s *Service) Update(ctx context.Context, user, tayfa, material id.ID, in In
 		}
 		if n != 1 {
 			return apperr.ErrMaterialNotFound
+		}
+		if err := checkTerms(ctx, sc, material, moderation.Changed(r.Title, c.Title), moderation.Changed(r.Link.String, l.URL)); err != nil {
+			return err
 		}
 		return sc.Audit(ctx, AuditUpdated, txn.Target{Type: targetType, ID: material}, nil)
 	})

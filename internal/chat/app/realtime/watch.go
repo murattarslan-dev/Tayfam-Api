@@ -75,6 +75,22 @@ func (h *Hub) watch(m *Member, tayfa, event id.ID, g uint64) error {
 func (h *Hub) unwatch(m *Member, tayfa, event id.ID) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.unwatchLocked(m, tayfa, event)
+}
+
+// cutWatch removes a watch and, if there was one, delivers e to m under
+// the same lock (as cutSub).
+func (h *Hub) cutWatch(m *Member, tayfa, event id.ID, e Event) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.unwatchLocked(m, tayfa, event) {
+		return false
+	}
+	m.conn.Deliver(e)
+	return true
+}
+
+func (h *Hub) unwatchLocked(m *Member, tayfa, event id.ID) bool {
 	if t, ok := m.watches[event]; !ok || t != tayfa {
 		return false
 	}
@@ -185,11 +201,9 @@ func (l *Live) ComponentChanged(tayfa, event id.ID, key string) {
 }
 
 func (l *Live) cutWatch(s sub, reason string) {
-	if l.cfg.Hub.unwatch(s.m, s.tayfa, s.channel) {
-		s.m.conn.Deliver(Event{Type: EventUnwatched, Data: WatchData{
-			TayfaID: s.tayfa.String(), EventID: s.channel.String(), Reason: reason,
-		}})
-	}
+	l.cfg.Hub.cutWatch(s.m, s.tayfa, s.channel, Event{Type: EventUnwatched, Data: WatchData{
+		TayfaID: s.tayfa.String(), EventID: s.channel.String(), Reason: reason,
+	}})
 }
 
 // checkWatch asks core again, with the connection's own token, whether

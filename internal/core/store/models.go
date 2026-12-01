@@ -57,6 +57,24 @@ type AuditLog struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type BehaviorFlag struct {
+	ID              pgtype.UUID
+	TargetType      string
+	TargetID        pgtype.UUID
+	TayfaID         pgtype.UUID
+	Signals         []string
+	Reporters       pgtype.Int4
+	Joins           pgtype.Int4
+	NewAccountJoins pgtype.Int4
+	Departures      pgtype.Int4
+	AdminBlockers   pgtype.Int4
+	DmLimitDays     pgtype.Int4
+	Status          string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	DecidedAt       pgtype.Timestamptz
+}
+
 type BlockedDomain struct {
 	Domain    string
 	CreatedAt pgtype.Timestamptz
@@ -841,6 +859,7 @@ type ModerationFlag struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	DecidedAt  pgtype.Timestamptz
+	TargetType string
 }
 
 type ModerationTerm struct {

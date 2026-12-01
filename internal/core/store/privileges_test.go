@@ -179,6 +179,9 @@ var wantAppPrivileges = map[string]string{
 	// status and times are written.
 	"moderation_terms": "DELETE,INSERT,SELECT",
 	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
+	// T-15: a behavior flag never moves to another target; it goes a year
+	// after its decision and with the user's account.
+	"behavior_flags": "DELETE,INSERT,SELECT,UPDATE(admin_blockers,decided_at,departures,dm_limit_days,joins,new_account_joins,reporters,signals,status,updated_at)",
 	// Issue #378 (ADR-0049): a legal hold never moves to another target;
 	// only its end is set or changed, and ended holds are deleted after a
 	// year. A notice record is never changed (it goes with its hold).

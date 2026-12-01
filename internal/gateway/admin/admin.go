@@ -182,6 +182,8 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	change("POST /moderasyon/terim-ekle", h.addModerationTerm)
 	change("POST /moderasyon/terimler/{id}/kaldir", h.removeModerationTerm)
 	change("POST /moderasyon/isaretler/{id}/karar", h.decideModerationFlag)
+	page("GET /davranis", h.behaviorPage)
+	change("POST /davranis/isaretler/{id}/karar", h.decideBehaviorFlag)
 	page("GET /delil", h.legalHoldsPage)
 	change("POST /delil/sikayet/{id}", h.placeHoldFromReport)
 	change("POST /delil/tayfa/{id}", h.placeHoldOnTayfa)

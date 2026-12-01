@@ -29,6 +29,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push/fcm"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/realtime"
+	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/requestsignal"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/userevents"
 	grpcapi "github.com/murattarslan-dev/tayfam-api/internal/chat/transport/grpc"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/transport/ws"
@@ -155,6 +156,12 @@ func setup(rt *service.Runtime) error {
 	// Sessize alma için üyeliği, kanal işlemleri için izni core söyler
 	// (ADR-0009 senkron sorgular); çağrı kullanıcının kendi token'ını taşır.
 	coreAddr := c.Required("CORE_GRPC_ADDR")
+	// Davranış sinyali "yabancılara toplu mesaj isteği" (T-15, ADR-0048):
+	// pencere ve eşikler ortam değişkeninden; sayım core'a olayla gider,
+	// işaret panelde görünür.
+	signalWindow := c.Duration("BEHAVIOR_SIGNAL_DM_WINDOW", requestsignal.DefaultWindow)
+	signalDaily := c.Int("BEHAVIOR_SIGNAL_DM_DAILY_REQUESTS", requestsignal.DefaultDailyRequests)
+	signalDays := c.Int("BEHAVIOR_SIGNAL_DM_LIMIT_DAYS", requestsignal.DefaultLimitDays)
 	if err := c.Err(); err != nil {
 		return err
 	}
@@ -322,11 +329,18 @@ func setup(rt *service.Runtime) error {
 	// silinir.
 	rt.AddWorker("push-sender", pushes.Run)
 	rt.AddWorker("push-retention", pushes.RunRetention)
+	requestSignals, err := requestsignal.New(requestsignal.Config{
+		Pool: pool, Log: rt.Log, Window: signalWindow, DailyRequests: signalDaily, LimitDays: signalDays,
+	})
+	if err != nil {
+		return err
+	}
+	rt.AddWorker("dm-request-signal", requestSignals.Run)
 	return addRelay(rt, pool)
 }
 
 // addRelay starts chat's outbox relay to core (issue #205, ADR-0031): only
-// chat.media_released (corerelay.Types) reaches core's ChatEventService,
+// chat.media_released and chat.requests_counted (corerelay.Types) reach core's ChatEventService,
 // with chat's service token for core (ADR-0013). Only a local environment
 // may run without the token; events then wait in the outbox.
 func addRelay(rt *service.Runtime, pool *pgxpool.Pool) error {

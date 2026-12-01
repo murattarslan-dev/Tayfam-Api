@@ -11,6 +11,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
@@ -47,9 +48,6 @@ func cleanAnswer(pool, rawBody string, rawPhotos []string) (string, []id.ID, err
 	}
 	if body == "" && len(photos) == 0 {
 		return "", nil, apperr.Validation(FieldBody)
-	}
-	if err := checkTerms(body); err != nil {
-		return "", nil, err
 	}
 	return body, photos, nil
 }
@@ -103,6 +101,9 @@ func (s *Service) CreateAnswer(ctx context.Context, user, tayfa, question id.ID,
 		p.Photo1UploadID, p.Photo2UploadID = photoColumns(photos)
 		if err := q.CreateAnswer(ctx, p); err != nil {
 			return fmt.Errorf("cevap: %w", err)
+		}
+		if err := checkTerms(ctx, w, tayfa, moderation.TargetAnswer, aid, body); err != nil {
+			return err
 		}
 		if v, err = getAnswer(ctx, q, tayfa, aid, user); err != nil {
 			return err
@@ -170,6 +171,9 @@ func (s *Service) UpdateAnswer(ctx context.Context, user, tayfa, answer id.ID, r
 			}
 			if n != 1 {
 				return apperr.ErrAnswerNotFound
+			}
+			if err := checkTerms(ctx, w, tayfa, moderation.TargetAnswer, answer, moderation.Changed(row.Body, body)); err != nil {
+				return err
 			}
 		}
 		if v, err = getAnswer(ctx, q, tayfa, answer, user); err != nil || same {
