@@ -23,10 +23,10 @@ func TestNormalize(t *testing.T) {
 		"pooortakaaal":          "portakal",
 		"p o r t a k a l":       "portakal",
 		"p.o.r.t.a.k.a.l":       "portakal",
-		"port​akal":             "portakal",
-		"porta­kal":             "portakal",
-		"séker":                "seker",
-		"рortakal":              "portakal", // Cyrillic er
+		"port\u200bakal":        "portakal",
+		"porta\u00adkal":        "portakal",
+		"se\u0301ker":           "seker",
+		"\u0440ortakal":         "portakal", // Cyrillic er
 		"  çok   boşluk  ":      "cok bosluk",
 		"elma-armut":            "elma armut",
 		"":                      "",
@@ -43,13 +43,13 @@ func TestNormalize(t *testing.T) {
 }
 
 func TestNormalizeTerm(t *testing.T) {
-	for in, want := range map[string]string{
-		"Portakal":      "portakal",
-		" Kırmızı ELMA": "kirmizi elma",
-		"y4z":           "yaz",
+	for _, c := range []struct{ in, want string }{
+		{"Portakal", "portakal"},
+		{" Kırmızı ELMA ", "kirmizi elma"},
+		{"y4z", "yaz"},
 	} {
-		if got, ok := moderation.NormalizeTerm(in); !ok || got != want {
-			t.Errorf("NormalizeTerm(%q) = %q %v, %q bekleniyordu", in, got, ok, want)
+		if got, ok := moderation.NormalizeTerm(c.in); !ok || got != c.want {
+			t.Errorf("NormalizeTerm(%q) = %q %v, %q bekleniyordu", c.in, got, ok, c.want)
 		}
 	}
 	for _, in := range []string{"", "a", "x", "!!", "ж", "日本", strings.Repeat("ab", 33)} {
