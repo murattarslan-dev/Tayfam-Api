@@ -1,24 +1,24 @@
 {{define "content"}}
 {{$csrf := .CSRF}}
 <h1>Kelime filtresi</h1>
-<p class="hint">Tayfa adı ve açıklaması, etkinlik başlığı ve açıklaması yazıldığı anda bu listeden geçer. Eşleşme yayını engellemez; kayıt aşağıdaki kuyruğa düşer. İşaret açıkken etkinlik (tayfa işaretliyse tayfanın bütün etkinlikleri) Keşfet'te görünmez. Liste yalnızca bu sayfada görünür: denetim kaydına terimin kendisi değil kimliği yazılır.</p>
+<p class="hint">Tayfa adı ve açıklaması, etkinlik başlığı ve açıklaması ve tayfa içindeki serbest metinler (soru-cevap, soru havuzu, kütüphane, materyal, günlük, ana sayfa geri sayımı, etkinlikteki misafir takma adı, oylama seçeneği ve sorular) ile garaj araçları yazıldığı anda bu listeden geçer. Eşleşme yayını engellemez; kayıt aşağıdaki kuyruğa düşer ve sistemin o içeriği şikâyet etmesi gibi işler: burada yalnızca eşleşen içeriğin metni görünür. Yalnızca tayfa ya da etkinlik işareti açıkken etkinlik (tayfa işaretliyse tayfanın bütün etkinlikleri) Keşfet'te görünmez. Liste yalnızca bu sayfada görünür: denetim kaydına terimin kendisi değil kimliği yazılır.</p>
 {{template "reauth" .}}
 
 <h2>İnceleme kuyruğu</h2>
 {{if .Data.Flags}}
 {{range .Data.Flags}}
 <div class="card">
-<h3>{{if .EventId}}Etkinlik{{else}}Tayfa{{end}} · <a href="/tayfalar/{{.TayfaId}}">{{.TayfaName}}</a></h3>
+<h3>{{label .TargetType}}{{if .TayfaId}} · <a href="/tayfalar/{{.TayfaId}}">{{.TayfaName}}</a>{{else if .UserId}} · <a href="/kullanicilar/{{.UserId}}">Sahibi</a>{{end}}{{if .TargetDeleted}} <span class="tag">Silindi</span>{{end}}</h3>
 <dl class="meta">
   <dt>Kategori</dt><dd>{{range .Categories}}<span class="tag danger">{{label .}}</span> {{end}}</dd>
   <dt>Şu an eşleşen</dt><dd>{{if .MatchedTerms}}{{range .MatchedTerms}}<code>{{.}}</code> {{end}}{{else}}— (metin işaretten sonra değişmiş){{end}}</dd>
-  {{if .EventId}}
-  <dt>Etkinlik başlığı</dt><dd>{{.EventTitle}}{{if .EventDeleted}} <span class="tag">Silindi</span>{{end}}</dd>
-  <dt>Etkinlik açıklaması</dt><dd>{{if .EventDescription}}{{.EventDescription}}{{else}}—{{end}}</dd>
+  {{range .Texts}}
+  <dt>{{textField .Field}}</dt><dd>{{.Text}}</dd>
   {{else}}
-  <dt>Tayfa açıklaması</dt><dd>{{if .TayfaDescription}}{{.TayfaDescription}}{{else}}—{{end}}</dd>
+  <dt>Metin</dt><dd>— (içerik artık yok)</dd>
   {{end}}
-  <dt>Tayfa durumu</dt><dd>{{if .TayfaDeleted}}<span class="tag">Silindi</span>{{else if .TayfaSuspended}}<span class="tag">Askıda</span>{{else}}Etkin{{end}}</dd>
+  {{if and .EventId (ne (print .TargetType) "MODERATION_TARGET_TYPE_EVENT")}}<dt>Etkinlik</dt><dd>{{.EventTitle}}{{if .EventDeleted}} <span class="tag">Silindi</span>{{end}}</dd>{{end}}
+  {{if .TayfaId}}<dt>Tayfa durumu</dt><dd>{{if .TayfaDeleted}}<span class="tag">Silindi</span>{{else if .TayfaSuspended}}<span class="tag">Askıda</span>{{else}}Etkin{{end}}</dd>{{end}}
   <dt>Açıldı</dt><dd>{{ts .CreateTime}}</dd>
   <dt>Son eşleşme</dt><dd>{{ts .UpdateTime}}</dd>
 </dl>

@@ -138,12 +138,6 @@ func withDefaults(key string, c Config) Config {
 	return c
 }
 
-// checkTerms is the one place a home widget's free text (the countdown's
-// title) meets the abuse term check (ADR-0027 §4, ADR-0012). The term list
-// and its check are not in core yet; when they come, the title is checked
-// here and nowhere else.
-func checkTerms(string) error { return nil }
-
 // cleanConfig checks the settings c of the widget w and returns them
 // cleaned. An enabled widget that needs settings must have them; a widget
 // without settings takes none.
@@ -240,9 +234,6 @@ func cleanCountdown(c CountdownConfig) (*CountdownConfig, error) {
 		if unicode.IsControl(r) {
 			return nil, bad
 		}
-	}
-	if err := checkTerms(title); err != nil {
-		return nil, err
 	}
 	at := c.At.UTC().Truncate(time.Second)
 	if y := int32(at.Year()); y < MinYear || y > MaxYear { //nolint:gosec // a year fits

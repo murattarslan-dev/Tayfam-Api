@@ -834,3 +834,28 @@ func TestVotePermissions(t *testing.T) {
 	_, err = e.votes.Withdraw(ctx, ref(muted, tf, ev.ID, key))
 	wantErr(t, "susturulmuş geri alma", err, apperr.ErrMuted)
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a free option
+// that matches a term is added (never refused) with an open flag of its
+// event and tayfa; the event stays in Keşfet's reach (no event flag).
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, organizer := e.newTayfa(t)
+	ev := e.newEvent(t, tf, organizer, freeType)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	got, err := e.votes.AddOption(ctx, ref(organizer, tf, ev.ID, "vote"), "Portakal Bahçesi")
+	must(t, err)
+	_, err = e.votes.AddOption(ctx, ref(organizer, tf, ev.ID, "vote"), "Suç ve Ceza")
+	must(t, err)
+	if len(got.Options) != 1 {
+		t.Fatalf("seçenekler: %+v", got.Options)
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags
+		WHERE target_type = 'event_vote_option' AND target_id = $1 AND event_id = $2 AND tayfa_id = $3 AND status = 'open'`,
+		got.Options[0].ID.PG(), ev.ID.PG(), tf.PG()); n != 1 {
+		t.Fatalf("seçenek işaretlenmedi: %d", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags`); n != 1 {
+		t.Fatalf("işaret sayısı: %d", n)
+	}
+}

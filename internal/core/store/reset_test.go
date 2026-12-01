@@ -35,7 +35,7 @@ INSERT INTO domain_events (id, type, payload) VALUES
 INSERT INTO event_consumers (consumer_name, last_event_id) VALUES ('identity.catalog', '00000000-0000-7000-8000-0000000000e1');
 INSERT INTO blocked_domains (domain, created_by) VALUES ('ornek-engel.example', '00000000-0000-7000-8000-0000000000a1');
 INSERT INTO moderation_terms (id, term, match, category) VALUES (gen_random_uuid(), 'ornek terim', 'word', 'other');
-INSERT INTO moderation_flags (id, tayfa_id, categories) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', ARRAY['other']);
+INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, categories) VALUES (gen_random_uuid(), 'tayfa', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000001', ARRAY['other']);
 INSERT INTO uploads (id, user_id, purpose, status, r2_key, preview_type, preview_bytes, full_type, full_bytes, client_request_id)
 VALUES (gen_random_uuid(), '00000000-0000-7000-8000-0000000000a1', 'avatar', 'pending', repeat('a', 32), 'image/jpeg', 10, 'image/jpeg', 20, gen_random_uuid());
 SET session_replication_role = origin;

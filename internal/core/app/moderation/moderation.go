@@ -1,11 +1,15 @@
 // Package moderation is the metadata term check (issue #372; ADR-0012
 // "Kötüye kullanım tespiti", ADR-0047; project document 06-moderasyon §2).
 //
-// A tayfa's name and description and an event's title and description are
+// A tayfa's name and description, an event's title and description and,
+// since the second stage, core's other free texts (questions and answers,
+// library items, materials, garage vehicles, guest nicknames, free vote
+// options, event questions, daily items, the home countdown's title) are
 // checked against the term list (moderation_terms) when they are written.
 // A match never blocks the write: it opens (or adds to) the target's flag
-// in moderation_flags, which the platform panel reviews. The one place a
-// flag shows is Keşfet: an event with an open flag, or of a tayfa with one,
+// in moderation_flags, which the platform panel reviews like a report. The
+// one place a flag shows is Keşfet: an event with an open flag, or of a
+// tayfa with one (TargetEvent, TargetTayfa; no other kind),
 // is not listed until the panel decides (discover_event_visible, ADR-0033
 // §4).
 //
@@ -223,11 +227,58 @@ func matches(kind string, term, words []string, joined string) bool {
 	return false
 }
 
-// Target is what a flag is about: a tayfa's name and description (Event
-// zero) or an event's title and description.
+// Target kinds (moderation_flags.target_type). TargetTayfa and TargetEvent
+// are the first stage's (a tayfa's name and description, an event's title
+// and description); the others are the second stage's free texts (ADR-0047
+// "Ek: ikinci aşama"). Only the first two hide anything from Keşfet.
+const (
+	TargetTayfa           = "tayfa"
+	TargetEvent           = "event"
+	TargetQuestion        = "question"     // Soru-Cevap and the question pool
+	TargetAnswer          = "answer"       // Soru-Cevap and the question pool
+	TargetLibraryItem     = "library_item" // name, note
+	TargetMaterial        = "material"     // title, link
+	TargetGarageVehicle   = "garage_vehicle"
+	TargetEventGuest      = "event_guest"       // a guest's nickname
+	TargetEventVoteOption = "event_vote_option" // a free vote option
+	TargetEventQuestion   = "event_question"
+	TargetDailyItem       = "daily_item"     // text, attribution
+	TargetHomeCountdown   = "home_countdown" // the countdown's title; its ID is the tayfa's
+)
+
+// Target is what a flag is about. With Kind empty it is a tayfa's name and
+// description (Event zero) or an event's title and description. With Kind
+// set it is the item ID of that kind; Tayfa and Event are its context:
+// Tayfa is zero only for a garage vehicle (a person's, not a tayfa's),
+// Event is set for an event's component (guest, vote option, question).
 type Target struct {
 	Tayfa id.ID
 	Event id.ID
+	Kind  string
+	ID    id.ID
+}
+
+// key returns the flag's target type and ID.
+func (t Target) key() (string, id.ID) {
+	switch {
+	case t.Kind != "":
+		return t.Kind, t.ID
+	case t.Event != (id.ID{}):
+		return TargetEvent, t.Event
+	default:
+		return TargetTayfa, t.Tayfa
+	}
+}
+
+// Changed returns next when it differs from prev and "" otherwise: for a
+// write that replaces a whole item, only the texts that changed are checked,
+// so a text the panel already cleared is not flagged again when something
+// else of the item changes.
+func Changed(prev, next string) string {
+	if prev == next {
+		return ""
+	}
+	return next
 }
 
 // Check runs texts (the fields that were written) against the term list
@@ -235,6 +286,9 @@ type Target struct {
 // target's flag or adds the matched categories to its open flag. It never
 // refuses the write; it fails only when the database does.
 func Check(ctx context.Context, q *store.Queries, t Target, now time.Time, texts ...string) error {
+	if !slices.ContainsFunc(texts, func(s string) bool { return strings.TrimSpace(s) != "" }) {
+		return nil
+	}
 	rows, err := q.ListModerationTerms(ctx)
 	if err != nil {
 		return fmt.Errorf("kelime listesi: %w", err)
@@ -257,15 +311,20 @@ func Check(ctx context.Context, q *store.Queries, t Target, now time.Time, texts
 		}
 	}
 	slices.Sort(cats)
-	ev := pgtype.UUID{}
-	if t.Event != (id.ID{}) {
-		ev = t.Event.PG()
-	}
+	kind, target := t.key()
 	if err := q.UpsertModerationFlag(ctx, store.UpsertModerationFlagParams{
-		ID: id.New().PG(), TayfaID: t.Tayfa.PG(), EventID: ev, Categories: cats,
+		ID: id.New().PG(), TargetType: kind, TargetID: target.PG(),
+		TayfaID: optional(t.Tayfa), EventID: optional(t.Event), Categories: cats,
 		Now: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Microsecond), Valid: true},
 	}); err != nil {
 		return fmt.Errorf("kelime filtresi işareti: %w", err)
 	}
 	return nil
+}
+
+func optional(v id.ID) pgtype.UUID {
+	if v == (id.ID{}) {
+		return pgtype.UUID{}
+	}
+	return v.PG()
 }

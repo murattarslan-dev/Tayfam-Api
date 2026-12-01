@@ -68,9 +68,7 @@ zaman reddetmez**; yalnızca veritabanı hatasında hata döner.
 - Anlık tayfanın adı etkinliğinin başlığıdır; ayrıca kontrol edilmez.
 - Yalnızca yazılan alanlar kontrol edildiği için panelin "sorun yok" dediği
   değişmemiş metin başka bir ayar değişikliğiyle yeniden işaretlenmez.
-- İkinci aşama (ayrı PR): core'daki diğer `checkTerms` noktaları (soru-cevap,
-  kütüphane, materyal, garaj, misafir takma adı, anket seçeneği, sorular,
-  günlük, ana sayfa sayacı, soru havuzu).
+- İkinci aşama: aşağıdaki "Ek: ikinci aşama".
 
 ### 4. Keşfet
 
@@ -118,11 +116,82 @@ devam eder (ADR-0012: yayın engellenmez).
 - Kapanmış işaretler şimdilik silinmez (kişi ve metin tutmazlar); saklama
   süresi davranış sinyalleriyle (T-15) birlikte ele alınır.
 
+## Ek: ikinci aşama (2026-12-01; issue #372, migration 00072)
+
+Platform sahibinin 2026-12-01 kararı (proje dokümanı
+`tayfam/06-moderasyon-ve-topluluk.md` §2): tayfa içeriğindeki eşleşme,
+**sistemin o içeriği şikâyet etmesi gibi** işler; panel eşleşen içeriğin
+metnini görür (şikâyet edilen öğe gibi). "Panel içeriği yalnızca şikâyet
+edilince görür" kuralı genişlemiş sayılmaz. Keşfet'e etkisi yoktur.
+
+### Kontrol noktaları
+
+core'daki diğer serbest metinler yazıldıkları transaction'da, satır
+yazıldıktan sonra `moderation.Check`'ten geçer; yazma yine hiçbir zaman
+reddedilmez. Daha önce doğrulama fonksiyonlarındaki boş `checkTerms`
+noktaları kaldırıldı.
+
+| Hedef türü | Metin | Bağlam |
+|---|---|---|
+| `question` | başlık, gövde (Soru-Cevap ve soru havuzu) | tayfa |
+| `answer` | gövde (Soru-Cevap ve soru havuzu) | tayfa |
+| `library_item` | ad, not | tayfa |
+| `material` | başlık, bağlantı | tayfa |
+| `daily_item` | metin, söyleyen/kaynak | tayfa |
+| `home_countdown` | geri sayım başlığı | tayfa (hedef kimliği tayfanınki) |
+| `event_guest` | misafir takma adı | tayfa, etkinlik |
+| `event_vote_option` | serbest oylama seçeneği | tayfa, etkinlik |
+| `event_question` | etkinlik sorusu | tayfa, etkinlik |
+| `garage_vehicle` | marka, model, renk, not | yok (kişinin) |
+
+Bütün öğeyi yeniden yazan güncellemelerde yalnızca **değişen** metinler
+kontrol edilir (`moderation.Changed`): ilk aşamadaki kural gibi, panelin
+"sorun yok" dediği metin başka bir alan değişince yeniden işaretlenmez.
+Soru-Cevap'ın serbest etiketleri ve anket (poll) seçenekleri bu aşamada
+yoktur (görev tanımındaki listede değillerdi).
+
+### Tablo (core, migration 00072)
+
+- `moderation_flags.target_type` eklendi; `target_id` üretilmiş kolon
+  olmaktan çıktı (yeni türlerde hedef kendi tablosundaki satır). Mevcut
+  işaretler `tayfa`/`event` olarak taşındı. Hedef başına bir açık işaret
+  kuralı `(target_type, target_id)` üzerindendir: ana sayfa geri sayımının
+  satır kimliği yoktur, hedefi tayfanın kimliğidir ve türü ayırır.
+- `tayfa_id` boş olabilir: yalnızca garaj aracında (CHECK). Etkinlik
+  bileşenlerinde `event_id` zorunludur; tayfa ya da etkinlik kalıcı silinince
+  işaret cascade ile gider. Yeni türlerin tablolarına foreign key yoktur
+  (çok biçimli hedef): hedefi tek başına kalıcı silinen işaret (ör. hesabı
+  silinen kişinin garaj aracı) panelde "içerik artık yok" diye görünür ve
+  kapatılır.
+- `discover_event_visible` yalnızca `tayfa` ve `event` türündeki açık
+  işaretlere bakar (geri sayımın hedef kimliği tayfanınki olduğu için açıkça
+  yazıldı).
+- Kişi tutan kolon ve metin kopyası eklenmedi.
+
+### Panel
+
+- `ModerationFlag`'e `target_type`, `target_id`, `texts` (alan alan güncel
+  metin), `target_deleted` ve garaj aracı için `user_id` (sahibi) eklendi
+  (geriye uyumlu). Kuyruk hedef türüne göre metni gösterir; "şu an eşleşen"
+  terimler bu metinden hesaplanır. Metin, tek bir sorgunun
+  (`AdminModerationTargetTexts`) türe göre kimlik listeleriyle okunur.
+- `AdminService` açıklaması: panelin gördüğü içerik, işaretlenen öğenin
+  metni kadar genişledi (şikâyet edilen öğe gibi).
+- Denetim kaydı: kararın hedefi işaretin tayfasıdır; garaj aracında aracın
+  sahibi (`user`), aracı kalıcı silinmişse hedefsiz kayıt. identity'nin hedef
+  türleri değişmedi.
+- Platform yöneticisinin işaretlenen öğeyi panelden doğrudan kaldırma yolu
+  yoktur; "İşlem yapıldı" için tayfayı askıya alma, kullanıcı yaptırımı gibi
+  mevcut araçlar kullanılır.
+
 ## Değerlendirilen alternatifler
 
 - **Yazmayı reddetmek:** ADR-0012 ile çelişir; yanlış pozitif kullanıcıyı
   cezalandırır.
 - **Regex/kalıp:** daha esnek, ama ReDoS ve yanlış yazılmış kalıp riski;
   platform sahibi istemedi.
+- **İkinci aşamada her tür için ayrı nullable foreign key kolonu:** kalıcı
+  silmede cascade sağlardı, ama on kolon ve her yeni türde migration
+  demekti; çok biçimli hedef + kapatılabilir "içerik yok" işareti seçildi.
 - **Okuma anında eşleştirme (Keşfet sorgusunda):** her akış isteğinde metin
   normalleştirme; panel kuyruğu yine ayrı bir kayıt isterdi.

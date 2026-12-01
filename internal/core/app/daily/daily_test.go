@@ -479,3 +479,34 @@ func TestChecks(t *testing.T) {
 		t.Fatalf("geçerli satır: %v", err)
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): an item whose
+// text matches a term is saved with an open flag in its tayfa; an edit
+// flags only what changed.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, admin := e.newTayfa(t)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'contains', 'other')`, id.New().PG())
+	open := func(item id.ID) int {
+		var n int
+		must(t, e.admin.QueryRow(ctx, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = 'daily_item' AND target_id = $1 AND tayfa_id = $2 AND status = 'open'`, item.PG(), tf.PG()).Scan(&n))
+		return n
+	}
+	s := e.add(t, admin, tf, "Portakallar olgunlaştı", nil)
+	plain := e.add(t, admin, tf, "Elmalar olgunlaştı", nil)
+	if open(s.Item.ID) != 1 || open(plain.Item.ID) != 0 {
+		t.Fatalf("işaretler: %d %d", open(s.Item.ID), open(plain.Item.ID))
+	}
+	e.exec(t, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, s.Item.ID.PG())
+	_, err := e.svc.Update(ctx, admin, tf, s.Item.ID, daily.Input{Body: "Portakallar olgunlaştı", Attribution: "Bahçıvan"})
+	must(t, err)
+	if n := open(s.Item.ID); n != 0 {
+		t.Fatalf("değişmeyen metin yeniden işaretlendi: %d", n)
+	}
+	_, err = e.svc.Update(ctx, admin, tf, s.Item.ID, daily.Input{Body: "Portakal ağacı", Attribution: "Bahçıvan"})
+	must(t, err)
+	if n := open(s.Item.ID); n != 1 {
+		t.Fatalf("yeni metin işaretlenmedi: %d", n)
+	}
+}

@@ -561,3 +561,45 @@ func TestChampions(t *testing.T) {
 		t.Fatalf("modül kapalı: %v", err)
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a countdown
+// title that matches a term is saved with an open flag of its own kind (not
+// the tayfa's); saving the layout again with the same title flags nothing.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, admin := e.newTayfa(t)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	items, err := e.svc.Layout(ctx, admin, tf)
+	must(t, err)
+	with := func(title string, on ...string) []home.Input {
+		in := inputs(items, on...)
+		for i := range in {
+			if in[i].Key == home.KeyCountdown {
+				in[i].Config = home.Config{Countdown: &home.CountdownConfig{Title: title, At: time.Now().Add(48 * time.Hour)}}
+			}
+		}
+		return in
+	}
+	open := func() int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags WHERE target_type = 'home_countdown' AND target_id = $1 AND tayfa_id = $1 AND status = 'open'`, tf.PG())
+	}
+	_, err = e.svc.Set(ctx, admin, tf, with("Portakal şenliği", "upcoming", home.KeyCountdown))
+	must(t, err)
+	if n := open(); n != 1 {
+		t.Fatalf("geri sayım işaretlenmedi: %d", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags WHERE target_type = 'tayfa'`); n != 0 {
+		t.Fatalf("tayfa işaretlendi: %d", n)
+	}
+	e.exec(t, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, tf.PG())
+	_, err = e.svc.Set(ctx, admin, tf, with("Portakal şenliği", home.KeyCountdown))
+	must(t, err)
+	if n := open(); n != 0 {
+		t.Fatalf("değişmeyen başlık yeniden işaretlendi: %d", n)
+	}
+	_, err = e.svc.Set(ctx, admin, tf, with("Portakal günü", home.KeyCountdown))
+	must(t, err)
+	if n := open(); n != 1 {
+		t.Fatalf("yeni başlık işaretlenmedi: %d", n)
+	}
+}

@@ -21,9 +21,13 @@ import "tayfam/core/v1/tayfa.proto";
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item and the title and
-// description of an event the term check flagged (ListModerationFlags,
-// ADR-0047). Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -207,10 +211,15 @@ service AdminService {
   // ListModerationFlags lists the open flags, oldest first, at most 200,
   // with the target's current text, the categories that matched and the
   // terms that match the current text now (none when the text changed since).
+  // A flag of a target that no longer exists (purged) is listed with
+  // target_deleted and no texts, so it can be closed.
   rpc ListModerationFlags(ListModerationFlagsRequest) returns (ListModerationFlagsResponse);
   // DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
   // ACTIONED (the administrator acted, for example suspended the tayfa).
-  // Either way the target shows in Keşfet again if the listing rules hold.
+  // Either way the target shows in Keşfet again if the listing rules hold
+  // (only a tayfa's or an event's flag hides anything from Keşfet). The
+  // platform audit entry names the flag's tayfa; for a garage vehicle, its
+  // owner (user); for a purged garage vehicle, no target.
   //
   // Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
   // "decision"), ERROR_REASON_REASON_REQUIRED,
@@ -748,6 +757,42 @@ enum ModerationCategory {
   MODERATION_CATEGORY_OTHER = 5;
 }
 
+// What a flag is about (ADR-0047; the second stage's kinds from TAYFA and
+// EVENT on).
+enum ModerationTargetType {
+  MODERATION_TARGET_TYPE_UNSPECIFIED = 0;
+  // The tayfa's name and description.
+  MODERATION_TARGET_TYPE_TAYFA = 1;
+  // An event's title and description.
+  MODERATION_TARGET_TYPE_EVENT = 2;
+  // A question of Soru-Cevap or of the question pool.
+  MODERATION_TARGET_TYPE_QUESTION = 3;
+  // An answer of Soru-Cevap or of the question pool.
+  MODERATION_TARGET_TYPE_ANSWER = 4;
+  MODERATION_TARGET_TYPE_LIBRARY_ITEM = 5;
+  MODERATION_TARGET_TYPE_MATERIAL = 6;
+  // A garage vehicle: a person's, not a tayfa's (tayfa_id empty, user_id
+  // its owner).
+  MODERATION_TARGET_TYPE_GARAGE_VEHICLE = 7;
+  // A guest player's nickname in an event.
+  MODERATION_TARGET_TYPE_EVENT_GUEST = 8;
+  // A free option of an event's vote.
+  MODERATION_TARGET_TYPE_EVENT_VOTE_OPTION = 9;
+  // A question asked in an event.
+  MODERATION_TARGET_TYPE_EVENT_QUESTION = 10;
+  MODERATION_TARGET_TYPE_DAILY_ITEM = 11;
+  // The home page countdown's title; its target_id is the tayfa's.
+  MODERATION_TARGET_TYPE_HOME_COUNTDOWN = 12;
+}
+
+// One field of a flagged target's current text.
+message ModerationText {
+  // The field: name, description, title, body, note, url, make, model,
+  // color, nickname, label, attribution.
+  string field = 1;
+  string text = 2;
+}
+
 enum ModerationDecision {
   MODERATION_DECISION_UNSPECIFIED = 0;
   MODERATION_DECISION_CLEARED = 1;
@@ -787,23 +832,38 @@ message RemoveModerationTermResponse {}
 
 message ModerationFlag {
   string flag_id = 1;
+  // Empty only for a garage vehicle (a person's, not a tayfa's).
   string tayfa_id = 2;
-  // Empty: the flag is about the tayfa's name and description.
+  // Set for an event's flag and for an event's item (guest, vote option,
+  // event question).
   string event_id = 3;
   repeated ModerationCategory categories = 4;
   google.protobuf.Timestamp create_time = 5;
   // The last time a match was added.
   google.protobuf.Timestamp update_time = 6;
+  // The flag's tayfa, when it has one.
   string tayfa_name = 7;
   string tayfa_description = 8;
   bool tayfa_deleted = 9;
   bool tayfa_suspended = 10;
-  // Set only for an event's flag.
+  // Set when the flag has an event.
   string event_title = 11;
   string event_description = 12;
   bool event_deleted = 13;
   // The terms (normalized) that match the current text.
   repeated string matched_terms = 14;
+  ModerationTargetType target_type = 15;
+  // The target's ID: the tayfa's, the event's or the item's (for
+  // HOME_COUNTDOWN the tayfa's).
+  string target_id = 16;
+  // The target's current text, field by field (empty fields left out). Set
+  // for every type, TAYFA and EVENT too.
+  repeated ModerationText texts = 17;
+  // The target is deleted, withdrawn or gone (for TAYFA and EVENT also in
+  // tayfa_deleted and event_deleted).
+  bool target_deleted = 18;
+  // Set only for a garage vehicle: its owner.
+  string user_id = 19;
 }
 
 message ListModerationFlagsRequest {}
