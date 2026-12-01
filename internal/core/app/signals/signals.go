@@ -8,7 +8,8 @@
 //	             its content) or a user (them or what they wrote) within
 //	             ReportsWindow, at least Reporters (tayfa and user flags)
 //	growth       fast growth with new accounts: a tayfa of at least
-//	             MinMembers active members where more than
+//	             MinMembers active members with at least GrowthMinJoins
+//	             joins within GrowthWindow, where more than
 //	             NewAccountPercent of those who joined within GrowthWindow
 //	             have accounts younger than NewAccountAge
 //	departures   mass leaving or blocking an admin: a tayfa of at least
@@ -22,8 +23,9 @@
 // A target has at most one open flag; a new signal joins it and the counts
 // keep the highest value seen. Anything that happened before the target's
 // last decision is not counted again, so "nothing wrong" on the panel starts
-// the count over. A flag shows only on the panel: it hides nothing and
-// blocks nothing.
+// the count over. An open tayfa flag keeps the tayfa's events out of Keşfet
+// (discover_event_visible, like the term check; the platform owner's
+// decision of 2026-12-01); a user flag hides nothing. Nothing is blocked.
 package signals
 
 import (
@@ -54,6 +56,7 @@ const (
 	DefaultReporters         = 3
 	DefaultMinMembers        = 10
 	DefaultGrowthWindow      = 7 * 24 * time.Hour
+	DefaultGrowthMinJoins    = 5
 	DefaultNewAccountPercent = 60
 	DefaultNewAccountAge     = 7 * 24 * time.Hour
 	DefaultDeparturesWindow  = 7 * 24 * time.Hour
@@ -68,6 +71,7 @@ type Thresholds struct {
 	Reporters         int
 	MinMembers        int
 	GrowthWindow      time.Duration
+	GrowthMinJoins    int
 	NewAccountPercent int
 	NewAccountAge     time.Duration
 	DeparturesWindow  time.Duration
@@ -79,7 +83,7 @@ type Thresholds struct {
 func Defaults() Thresholds {
 	return Thresholds{
 		ReportsWindow: DefaultReportsWindow, Reporters: DefaultReporters, MinMembers: DefaultMinMembers,
-		GrowthWindow: DefaultGrowthWindow, NewAccountPercent: DefaultNewAccountPercent, NewAccountAge: DefaultNewAccountAge,
+		GrowthWindow: DefaultGrowthWindow, GrowthMinJoins: DefaultGrowthMinJoins, NewAccountPercent: DefaultNewAccountPercent, NewAccountAge: DefaultNewAccountAge,
 		DeparturesWindow: DefaultDeparturesWindow, DeparturePercent: DefaultDeparturePercent, AdminBlockers: DefaultAdminBlockers,
 	}
 }
@@ -103,6 +107,7 @@ func (t Thresholds) Validate() error {
 	window("BEHAVIOR_SIGNAL_NEW_ACCOUNT_AGE", t.NewAccountAge)
 	between("BEHAVIOR_SIGNAL_REPORTERS", t.Reporters, 2, 10000)
 	between("BEHAVIOR_SIGNAL_MIN_MEMBERS", t.MinMembers, 2, 100000)
+	between("BEHAVIOR_SIGNAL_GROWTH_MIN_JOINS", t.GrowthMinJoins, 1, 100000)
 	between("BEHAVIOR_SIGNAL_NEW_ACCOUNT_PERCENT", t.NewAccountPercent, 0, 99)
 	between("BEHAVIOR_SIGNAL_DEPARTURE_PERCENT", t.DeparturePercent, 0, 99)
 	between("BEHAVIOR_SIGNAL_ADMIN_BLOCKERS", t.AdminBlockers, 2, 100000)
@@ -161,7 +166,8 @@ func Detect(ctx context.Context, q *store.Queries, th Thresholds, now time.Time)
 	}
 	growth, err := q.SignalGrowth(ctx, store.SignalGrowthParams{
 		NewAccountFloor: AccountFloor(now.Add(-th.NewAccountAge)).PG(), Since: ts(now.Add(-th.GrowthWindow)),
-		MinMembers: int32(th.MinMembers), MinNewPercent: int32(th.NewAccountPercent), N: batch, // #nosec G115 -- validated
+		MinJoins: int32(th.GrowthMinJoins), MinMembers: int32(th.MinMembers), // #nosec G115 -- validated
+		MinNewPercent: int32(th.NewAccountPercent), N: batch, // #nosec G115 -- validated
 	})
 	if err != nil {
 		return n, fmt.Errorf("büyüme sinyali: %w", err)

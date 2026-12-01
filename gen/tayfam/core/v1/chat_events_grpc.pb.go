@@ -44,6 +44,14 @@ type ChatEventServiceClient interface {
 	// media_released: a message no longer holds its photo or attachment (the
 	// author deleted it, or it was deleted for good). core deletes the upload
 	// if it is still attached to that message; otherwise nothing happens.
+	//
+	// requests_counted: a user reached the daily direct message request limit
+	// (requests to people who are not their friends) on at least chat's
+	// threshold of days within the window starting at window_start (T-15;
+	// ADR-0012, ADR-0048). core opens
+	// or updates the user's behavior flag for the platform panel. Nothing
+	// happens when the user's flag was decided after window_start or the
+	// account was deleted.
 	ApplyChatEvent(ctx context.Context, in *ApplyChatEventRequest, opts ...grpc.CallOption) (*ApplyChatEventResponse, error)
 }
 
@@ -87,6 +95,14 @@ type ChatEventServiceServer interface {
 	// media_released: a message no longer holds its photo or attachment (the
 	// author deleted it, or it was deleted for good). core deletes the upload
 	// if it is still attached to that message; otherwise nothing happens.
+	//
+	// requests_counted: a user reached the daily direct message request limit
+	// (requests to people who are not their friends) on at least chat's
+	// threshold of days within the window starting at window_start (T-15;
+	// ADR-0012, ADR-0048). core opens
+	// or updates the user's behavior flag for the platform panel. Nothing
+	// happens when the user's flag was decided after window_start or the
+	// account was deleted.
 	ApplyChatEvent(context.Context, *ApplyChatEventRequest) (*ApplyChatEventResponse, error)
 	mustEmbedUnimplementedChatEventServiceServer()
 }

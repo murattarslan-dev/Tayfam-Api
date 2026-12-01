@@ -222,7 +222,8 @@ service AdminService {
   // blocks of tayfas, reports about users, and (from chat) the days a user
   // reached the daily message request limit. A count over its configured
   // threshold opens a flag (one open flag per tayfa or user; a new signal
-  // joins it). A flag only shows here: it hides and blocks nothing.
+  // joins it). An open tayfa flag keeps the tayfa's events out of Keşfet
+  // until it is decided; a user flag hides nothing. Nothing is blocked.
 
   // ListBehaviorFlags lists the open behavior flags, oldest first, at most
   // 200, with the signals and the highest counts seen.

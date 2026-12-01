@@ -90,6 +90,7 @@ func setup(rt *service.Runtime) error {
 		Reporters:         c.Int("BEHAVIOR_SIGNAL_REPORTERS", signals.DefaultReporters),
 		MinMembers:        c.Int("BEHAVIOR_SIGNAL_MIN_MEMBERS", signals.DefaultMinMembers),
 		GrowthWindow:      c.Duration("BEHAVIOR_SIGNAL_GROWTH_WINDOW", signals.DefaultGrowthWindow),
+		GrowthMinJoins:    c.Int("BEHAVIOR_SIGNAL_GROWTH_MIN_JOINS", signals.DefaultGrowthMinJoins),
 		NewAccountPercent: c.Int("BEHAVIOR_SIGNAL_NEW_ACCOUNT_PERCENT", signals.DefaultNewAccountPercent),
 		NewAccountAge:     c.Duration("BEHAVIOR_SIGNAL_NEW_ACCOUNT_AGE", signals.DefaultNewAccountAge),
 		DeparturesWindow:  c.Duration("BEHAVIOR_SIGNAL_DEPARTURES_WINDOW", signals.DefaultDeparturesWindow),

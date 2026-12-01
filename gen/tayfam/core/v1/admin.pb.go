@@ -361,6 +361,65 @@ func (ModerationDecision) EnumDescriptor() ([]byte, []int) {
 	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{5}
 }
 
+type BehaviorSignal int32
+
+const (
+	BehaviorSignal_BEHAVIOR_SIGNAL_UNSPECIFIED BehaviorSignal = 0
+	// Many reports from different people in a short time (tayfa or user).
+	BehaviorSignal_BEHAVIOR_SIGNAL_REPORTS BehaviorSignal = 1
+	// Fast growth mostly with new accounts (tayfa).
+	BehaviorSignal_BEHAVIOR_SIGNAL_GROWTH BehaviorSignal = 2
+	// Mass leaving, or members blocking an admin (tayfa).
+	BehaviorSignal_BEHAVIOR_SIGNAL_DEPARTURES BehaviorSignal = 3
+	// Reaching the daily message request limit repeatedly (user).
+	BehaviorSignal_BEHAVIOR_SIGNAL_DM_REQUESTS BehaviorSignal = 4
+)
+
+// Enum value maps for BehaviorSignal.
+var (
+	BehaviorSignal_name = map[int32]string{
+		0: "BEHAVIOR_SIGNAL_UNSPECIFIED",
+		1: "BEHAVIOR_SIGNAL_REPORTS",
+		2: "BEHAVIOR_SIGNAL_GROWTH",
+		3: "BEHAVIOR_SIGNAL_DEPARTURES",
+		4: "BEHAVIOR_SIGNAL_DM_REQUESTS",
+	}
+	BehaviorSignal_value = map[string]int32{
+		"BEHAVIOR_SIGNAL_UNSPECIFIED": 0,
+		"BEHAVIOR_SIGNAL_REPORTS":     1,
+		"BEHAVIOR_SIGNAL_GROWTH":      2,
+		"BEHAVIOR_SIGNAL_DEPARTURES":  3,
+		"BEHAVIOR_SIGNAL_DM_REQUESTS": 4,
+	}
+)
+
+func (x BehaviorSignal) Enum() *BehaviorSignal {
+	p := new(BehaviorSignal)
+	*p = x
+	return p
+}
+
+func (x BehaviorSignal) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BehaviorSignal) Descriptor() protoreflect.EnumDescriptor {
+	return file_tayfam_core_v1_admin_proto_enumTypes[6].Descriptor()
+}
+
+func (BehaviorSignal) Type() protoreflect.EnumType {
+	return &file_tayfam_core_v1_admin_proto_enumTypes[6]
+}
+
+func (x BehaviorSignal) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BehaviorSignal.Descriptor instead.
+func (BehaviorSignal) EnumDescriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
 type AdminTayfaSummary struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	TayfaId     string                 `protobuf:"bytes,1,opt,name=tayfa_id,json=tayfaId,proto3" json:"tayfa_id,omitempty"`
@@ -4891,6 +4950,360 @@ func (*DecideModerationFlagResponse) Descriptor() ([]byte, []int) {
 	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{74}
 }
 
+type BehaviorFlag struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	FlagId string                 `protobuf:"bytes,1,opt,name=flag_id,json=flagId,proto3" json:"flag_id,omitempty"`
+	// Exactly one of tayfa_id and user_id is set.
+	TayfaId string           `protobuf:"bytes,2,opt,name=tayfa_id,json=tayfaId,proto3" json:"tayfa_id,omitempty"`
+	UserId  string           `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Signals []BehaviorSignal `protobuf:"varint,4,rep,packed,name=signals,proto3,enum=tayfam.core.v1.BehaviorSignal" json:"signals,omitempty"`
+	// The highest counts seen while the flag was open; 0 for a signal that
+	// is not among signals.
+	Reporters       int32                  `protobuf:"varint,5,opt,name=reporters,proto3" json:"reporters,omitempty"`
+	Joins           int32                  `protobuf:"varint,6,opt,name=joins,proto3" json:"joins,omitempty"`
+	NewAccountJoins int32                  `protobuf:"varint,7,opt,name=new_account_joins,json=newAccountJoins,proto3" json:"new_account_joins,omitempty"`
+	Departures      int32                  `protobuf:"varint,8,opt,name=departures,proto3" json:"departures,omitempty"`
+	AdminBlockers   int32                  `protobuf:"varint,9,opt,name=admin_blockers,json=adminBlockers,proto3" json:"admin_blockers,omitempty"`
+	DmLimitDays     int32                  `protobuf:"varint,10,opt,name=dm_limit_days,json=dmLimitDays,proto3" json:"dm_limit_days,omitempty"`
+	CreateTime      *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// The last time a signal was added.
+	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	// Set only for a tayfa's flag.
+	TayfaName      string `protobuf:"bytes,13,opt,name=tayfa_name,json=tayfaName,proto3" json:"tayfa_name,omitempty"`
+	ActiveMembers  int32  `protobuf:"varint,14,opt,name=active_members,json=activeMembers,proto3" json:"active_members,omitempty"`
+	TayfaDeleted   bool   `protobuf:"varint,15,opt,name=tayfa_deleted,json=tayfaDeleted,proto3" json:"tayfa_deleted,omitempty"`
+	TayfaSuspended bool   `protobuf:"varint,16,opt,name=tayfa_suspended,json=tayfaSuspended,proto3" json:"tayfa_suspended,omitempty"`
+	// A user's display name; empty when unknown or the account was deleted.
+	UserDisplayName string `protobuf:"bytes,17,opt,name=user_display_name,json=userDisplayName,proto3" json:"user_display_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *BehaviorFlag) Reset() {
+	*x = BehaviorFlag{}
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BehaviorFlag) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BehaviorFlag) ProtoMessage() {}
+
+func (x *BehaviorFlag) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BehaviorFlag.ProtoReflect.Descriptor instead.
+func (*BehaviorFlag) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *BehaviorFlag) GetFlagId() string {
+	if x != nil {
+		return x.FlagId
+	}
+	return ""
+}
+
+func (x *BehaviorFlag) GetTayfaId() string {
+	if x != nil {
+		return x.TayfaId
+	}
+	return ""
+}
+
+func (x *BehaviorFlag) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *BehaviorFlag) GetSignals() []BehaviorSignal {
+	if x != nil {
+		return x.Signals
+	}
+	return nil
+}
+
+func (x *BehaviorFlag) GetReporters() int32 {
+	if x != nil {
+		return x.Reporters
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetJoins() int32 {
+	if x != nil {
+		return x.Joins
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetNewAccountJoins() int32 {
+	if x != nil {
+		return x.NewAccountJoins
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetDepartures() int32 {
+	if x != nil {
+		return x.Departures
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetAdminBlockers() int32 {
+	if x != nil {
+		return x.AdminBlockers
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetDmLimitDays() int32 {
+	if x != nil {
+		return x.DmLimitDays
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *BehaviorFlag) GetUpdateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdateTime
+	}
+	return nil
+}
+
+func (x *BehaviorFlag) GetTayfaName() string {
+	if x != nil {
+		return x.TayfaName
+	}
+	return ""
+}
+
+func (x *BehaviorFlag) GetActiveMembers() int32 {
+	if x != nil {
+		return x.ActiveMembers
+	}
+	return 0
+}
+
+func (x *BehaviorFlag) GetTayfaDeleted() bool {
+	if x != nil {
+		return x.TayfaDeleted
+	}
+	return false
+}
+
+func (x *BehaviorFlag) GetTayfaSuspended() bool {
+	if x != nil {
+		return x.TayfaSuspended
+	}
+	return false
+}
+
+func (x *BehaviorFlag) GetUserDisplayName() string {
+	if x != nil {
+		return x.UserDisplayName
+	}
+	return ""
+}
+
+type ListBehaviorFlagsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBehaviorFlagsRequest) Reset() {
+	*x = ListBehaviorFlagsRequest{}
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBehaviorFlagsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBehaviorFlagsRequest) ProtoMessage() {}
+
+func (x *ListBehaviorFlagsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBehaviorFlagsRequest.ProtoReflect.Descriptor instead.
+func (*ListBehaviorFlagsRequest) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{76}
+}
+
+type ListBehaviorFlagsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Flags         []*BehaviorFlag        `protobuf:"bytes,1,rep,name=flags,proto3" json:"flags,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBehaviorFlagsResponse) Reset() {
+	*x = ListBehaviorFlagsResponse{}
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBehaviorFlagsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBehaviorFlagsResponse) ProtoMessage() {}
+
+func (x *ListBehaviorFlagsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBehaviorFlagsResponse.ProtoReflect.Descriptor instead.
+func (*ListBehaviorFlagsResponse) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *ListBehaviorFlagsResponse) GetFlags() []*BehaviorFlag {
+	if x != nil {
+		return x.Flags
+	}
+	return nil
+}
+
+type DecideBehaviorFlagRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FlagId        string                 `protobuf:"bytes,1,opt,name=flag_id,json=flagId,proto3" json:"flag_id,omitempty"`
+	Decision      ModerationDecision     `protobuf:"varint,2,opt,name=decision,proto3,enum=tayfam.core.v1.ModerationDecision" json:"decision,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideBehaviorFlagRequest) Reset() {
+	*x = DecideBehaviorFlagRequest{}
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideBehaviorFlagRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideBehaviorFlagRequest) ProtoMessage() {}
+
+func (x *DecideBehaviorFlagRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideBehaviorFlagRequest.ProtoReflect.Descriptor instead.
+func (*DecideBehaviorFlagRequest) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *DecideBehaviorFlagRequest) GetFlagId() string {
+	if x != nil {
+		return x.FlagId
+	}
+	return ""
+}
+
+func (x *DecideBehaviorFlagRequest) GetDecision() ModerationDecision {
+	if x != nil {
+		return x.Decision
+	}
+	return ModerationDecision_MODERATION_DECISION_UNSPECIFIED
+}
+
+func (x *DecideBehaviorFlagRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type DecideBehaviorFlagResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideBehaviorFlagResponse) Reset() {
+	*x = DecideBehaviorFlagResponse{}
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideBehaviorFlagResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideBehaviorFlagResponse) ProtoMessage() {}
+
+func (x *DecideBehaviorFlagResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideBehaviorFlagResponse.ProtoReflect.Descriptor instead.
+func (*DecideBehaviorFlagResponse) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_admin_proto_rawDescGZIP(), []int{79}
+}
+
 type ListUserTayfasResponse_Entry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tayfa         *AdminTayfaSummary     `protobuf:"bytes,1,opt,name=tayfa,proto3" json:"tayfa,omitempty"`
@@ -4901,7 +5314,7 @@ type ListUserTayfasResponse_Entry struct {
 
 func (x *ListUserTayfasResponse_Entry) Reset() {
 	*x = ListUserTayfasResponse_Entry{}
-	mi := &file_tayfam_core_v1_admin_proto_msgTypes[75]
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4913,7 +5326,7 @@ func (x *ListUserTayfasResponse_Entry) String() string {
 func (*ListUserTayfasResponse_Entry) ProtoMessage() {}
 
 func (x *ListUserTayfasResponse_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_tayfam_core_v1_admin_proto_msgTypes[75]
+	mi := &file_tayfam_core_v1_admin_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5283,7 +5696,39 @@ const file_tayfam_core_v1_admin_proto_rawDesc = "" +
 	"\aflag_id\x18\x01 \x01(\tR\x06flagId\x12>\n" +
 	"\bdecision\x18\x02 \x01(\x0e2\".tayfam.core.v1.ModerationDecisionR\bdecision\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x1e\n" +
-	"\x1cDecideModerationFlagResponse*\xe5\x01\n" +
+	"\x1cDecideModerationFlagResponse\"\x9a\x05\n" +
+	"\fBehaviorFlag\x12\x17\n" +
+	"\aflag_id\x18\x01 \x01(\tR\x06flagId\x12\x19\n" +
+	"\btayfa_id\x18\x02 \x01(\tR\atayfaId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x128\n" +
+	"\asignals\x18\x04 \x03(\x0e2\x1e.tayfam.core.v1.BehaviorSignalR\asignals\x12\x1c\n" +
+	"\treporters\x18\x05 \x01(\x05R\treporters\x12\x14\n" +
+	"\x05joins\x18\x06 \x01(\x05R\x05joins\x12*\n" +
+	"\x11new_account_joins\x18\a \x01(\x05R\x0fnewAccountJoins\x12\x1e\n" +
+	"\n" +
+	"departures\x18\b \x01(\x05R\n" +
+	"departures\x12%\n" +
+	"\x0eadmin_blockers\x18\t \x01(\x05R\radminBlockers\x12\"\n" +
+	"\rdm_limit_days\x18\n" +
+	" \x01(\x05R\vdmLimitDays\x12;\n" +
+	"\vcreate_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\x12;\n" +
+	"\vupdate_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"updateTime\x12\x1d\n" +
+	"\n" +
+	"tayfa_name\x18\r \x01(\tR\ttayfaName\x12%\n" +
+	"\x0eactive_members\x18\x0e \x01(\x05R\ractiveMembers\x12#\n" +
+	"\rtayfa_deleted\x18\x0f \x01(\bR\ftayfaDeleted\x12'\n" +
+	"\x0ftayfa_suspended\x18\x10 \x01(\bR\x0etayfaSuspended\x12*\n" +
+	"\x11user_display_name\x18\x11 \x01(\tR\x0fuserDisplayName\"\x1a\n" +
+	"\x18ListBehaviorFlagsRequest\"O\n" +
+	"\x19ListBehaviorFlagsResponse\x122\n" +
+	"\x05flags\x18\x01 \x03(\v2\x1c.tayfam.core.v1.BehaviorFlagR\x05flags\"\x8c\x01\n" +
+	"\x19DecideBehaviorFlagRequest\x12\x17\n" +
+	"\aflag_id\x18\x01 \x01(\tR\x06flagId\x12>\n" +
+	"\bdecision\x18\x02 \x01(\x0e2\".tayfam.core.v1.ModerationDecisionR\bdecision\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x1c\n" +
+	"\x1aDecideBehaviorFlagResponse*\xe5\x01\n" +
 	"\x10PlatformDecision\x12!\n" +
 	"\x1dPLATFORM_DECISION_UNSPECIFIED\x10\x00\x12%\n" +
 	"!PLATFORM_DECISION_CONTENT_REMOVED\x10\x01\x12\x1c\n" +
@@ -5316,7 +5761,13 @@ const file_tayfam_core_v1_admin_proto_rawDesc = "" +
 	"\x12ModerationDecision\x12#\n" +
 	"\x1fMODERATION_DECISION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bMODERATION_DECISION_CLEARED\x10\x01\x12 \n" +
-	"\x1cMODERATION_DECISION_ACTIONED\x10\x022\xd5\x18\n" +
+	"\x1cMODERATION_DECISION_ACTIONED\x10\x02*\xab\x01\n" +
+	"\x0eBehaviorSignal\x12\x1f\n" +
+	"\x1bBEHAVIOR_SIGNAL_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17BEHAVIOR_SIGNAL_REPORTS\x10\x01\x12\x1a\n" +
+	"\x16BEHAVIOR_SIGNAL_GROWTH\x10\x02\x12\x1e\n" +
+	"\x1aBEHAVIOR_SIGNAL_DEPARTURES\x10\x03\x12\x1f\n" +
+	"\x1bBEHAVIOR_SIGNAL_DM_REQUESTS\x10\x042\xac\x1a\n" +
 	"\fAdminService\x12Y\n" +
 	"\fSearchTayfas\x12#.tayfam.core.v1.SearchTayfasRequest\x1a$.tayfam.core.v1.SearchTayfasResponse\x12e\n" +
 	"\bGetTayfa\x12+.tayfam.core.v1.AdminServiceGetTayfaRequest\x1a,.tayfam.core.v1.AdminServiceGetTayfaResponse\x12e\n" +
@@ -5347,7 +5798,9 @@ const file_tayfam_core_v1_admin_proto_rawDesc = "" +
 	"\x11AddModerationTerm\x12(.tayfam.core.v1.AddModerationTermRequest\x1a).tayfam.core.v1.AddModerationTermResponse\x12q\n" +
 	"\x14RemoveModerationTerm\x12+.tayfam.core.v1.RemoveModerationTermRequest\x1a,.tayfam.core.v1.RemoveModerationTermResponse\x12n\n" +
 	"\x13ListModerationFlags\x12*.tayfam.core.v1.ListModerationFlagsRequest\x1a+.tayfam.core.v1.ListModerationFlagsResponse\x12q\n" +
-	"\x14DecideModerationFlag\x12+.tayfam.core.v1.DecideModerationFlagRequest\x1a,.tayfam.core.v1.DecideModerationFlagResponseB\xbc\x01\n" +
+	"\x14DecideModerationFlag\x12+.tayfam.core.v1.DecideModerationFlagRequest\x1a,.tayfam.core.v1.DecideModerationFlagResponse\x12h\n" +
+	"\x11ListBehaviorFlags\x12(.tayfam.core.v1.ListBehaviorFlagsRequest\x1a).tayfam.core.v1.ListBehaviorFlagsResponse\x12k\n" +
+	"\x12DecideBehaviorFlag\x12).tayfam.core.v1.DecideBehaviorFlagRequest\x1a*.tayfam.core.v1.DecideBehaviorFlagResponseB\xbc\x01\n" +
 	"\x12com.tayfam.core.v1B\n" +
 	"AdminProtoP\x01Z@github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1;corev1\xa2\x02\x03TCX\xaa\x02\x0eTayfam.Core.V1\xca\x02\x0eTayfam\\Core\\V1\xe2\x02\x1aTayfam\\Core\\V1\\GPBMetadata\xea\x02\x10Tayfam::Core::V1b\x06proto3"
 
@@ -5363,8 +5816,8 @@ func file_tayfam_core_v1_admin_proto_rawDescGZIP() []byte {
 	return file_tayfam_core_v1_admin_proto_rawDescData
 }
 
-var file_tayfam_core_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_tayfam_core_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
+var file_tayfam_core_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_tayfam_core_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 84)
 var file_tayfam_core_v1_admin_proto_goTypes = []any{
 	(PlatformDecision)(0),                      // 0: tayfam.core.v1.PlatformDecision
 	(DiscoverReviewStatus)(0),                  // 1: tayfam.core.v1.DiscoverReviewStatus
@@ -5372,243 +5825,258 @@ var file_tayfam_core_v1_admin_proto_goTypes = []any{
 	(ModerationMatch)(0),                       // 3: tayfam.core.v1.ModerationMatch
 	(ModerationCategory)(0),                    // 4: tayfam.core.v1.ModerationCategory
 	(ModerationDecision)(0),                    // 5: tayfam.core.v1.ModerationDecision
-	(*AdminTayfaSummary)(nil),                  // 6: tayfam.core.v1.AdminTayfaSummary
-	(*SearchTayfasRequest)(nil),                // 7: tayfam.core.v1.SearchTayfasRequest
-	(*SearchTayfasResponse)(nil),               // 8: tayfam.core.v1.SearchTayfasResponse
-	(*AdminServiceGetTayfaRequest)(nil),        // 9: tayfam.core.v1.AdminServiceGetTayfaRequest
-	(*AdminMember)(nil),                        // 10: tayfam.core.v1.AdminMember
-	(*AdminServiceGetTayfaResponse)(nil),       // 11: tayfam.core.v1.AdminServiceGetTayfaResponse
-	(*ListTayfaMembersRequest)(nil),            // 12: tayfam.core.v1.ListTayfaMembersRequest
-	(*ListTayfaMembersResponse)(nil),           // 13: tayfam.core.v1.ListTayfaMembersResponse
-	(*ListUserTayfasRequest)(nil),              // 14: tayfam.core.v1.ListUserTayfasRequest
-	(*ListUserTayfasResponse)(nil),             // 15: tayfam.core.v1.ListUserTayfasResponse
-	(*SuspendTayfaRequest)(nil),                // 16: tayfam.core.v1.SuspendTayfaRequest
-	(*SuspendTayfaResponse)(nil),               // 17: tayfam.core.v1.SuspendTayfaResponse
-	(*UnsuspendTayfaRequest)(nil),              // 18: tayfam.core.v1.UnsuspendTayfaRequest
-	(*UnsuspendTayfaResponse)(nil),             // 19: tayfam.core.v1.UnsuspendTayfaResponse
-	(*AdminServiceDeleteTayfaRequest)(nil),     // 20: tayfam.core.v1.AdminServiceDeleteTayfaRequest
-	(*AdminServiceDeleteTayfaResponse)(nil),    // 21: tayfam.core.v1.AdminServiceDeleteTayfaResponse
-	(*SetMemberRoleRequest)(nil),               // 22: tayfam.core.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),              // 23: tayfam.core.v1.SetMemberRoleResponse
-	(*ListPlatformReportsRequest)(nil),         // 24: tayfam.core.v1.ListPlatformReportsRequest
-	(*PlatformReport)(nil),                     // 25: tayfam.core.v1.PlatformReport
-	(*ListPlatformReportsResponse)(nil),        // 26: tayfam.core.v1.ListPlatformReportsResponse
-	(*GetReportedItemRequest)(nil),             // 27: tayfam.core.v1.GetReportedItemRequest
-	(*ReportedItem)(nil),                       // 28: tayfam.core.v1.ReportedItem
-	(*ReportedPlace)(nil),                      // 29: tayfam.core.v1.ReportedPlace
-	(*GetReportedMessagePhotoUrlRequest)(nil),  // 30: tayfam.core.v1.GetReportedMessagePhotoUrlRequest
-	(*GetReportedMessagePhotoUrlResponse)(nil), // 31: tayfam.core.v1.GetReportedMessagePhotoUrlResponse
-	(*GetReportEvidencePhotoUrlRequest)(nil),   // 32: tayfam.core.v1.GetReportEvidencePhotoUrlRequest
-	(*GetReportEvidencePhotoUrlResponse)(nil),  // 33: tayfam.core.v1.GetReportEvidencePhotoUrlResponse
-	(*GetReportedItemResponse)(nil),            // 34: tayfam.core.v1.GetReportedItemResponse
-	(*DecideReportRequest)(nil),                // 35: tayfam.core.v1.DecideReportRequest
-	(*DecideReportResponse)(nil),               // 36: tayfam.core.v1.DecideReportResponse
-	(*GetStatsRequest)(nil),                    // 37: tayfam.core.v1.GetStatsRequest
-	(*GetStatsResponse)(nil),                   // 38: tayfam.core.v1.GetStatsResponse
-	(*JobRun)(nil),                             // 39: tayfam.core.v1.JobRun
-	(*DiscoverQueueEntry)(nil),                 // 40: tayfam.core.v1.DiscoverQueueEntry
-	(*ListDiscoverQueueRequest)(nil),           // 41: tayfam.core.v1.ListDiscoverQueueRequest
-	(*ListDiscoverQueueResponse)(nil),          // 42: tayfam.core.v1.ListDiscoverQueueResponse
-	(*ApproveDiscoverRequest)(nil),             // 43: tayfam.core.v1.ApproveDiscoverRequest
-	(*ApproveDiscoverResponse)(nil),            // 44: tayfam.core.v1.ApproveDiscoverResponse
-	(*RejectDiscoverRequest)(nil),              // 45: tayfam.core.v1.RejectDiscoverRequest
-	(*RejectDiscoverResponse)(nil),             // 46: tayfam.core.v1.RejectDiscoverResponse
-	(*AdminCatalogEventType)(nil),              // 47: tayfam.core.v1.AdminCatalogEventType
-	(*AdminCatalogScorePreset)(nil),            // 48: tayfam.core.v1.AdminCatalogScorePreset
-	(*AdminBlockedDomain)(nil),                 // 49: tayfam.core.v1.AdminBlockedDomain
-	(*CatalogPreviewField)(nil),                // 50: tayfam.core.v1.CatalogPreviewField
-	(*CatalogPreviewComponent)(nil),            // 51: tayfam.core.v1.CatalogPreviewComponent
-	(*CatalogCheck)(nil),                       // 52: tayfam.core.v1.CatalogCheck
-	(*GetCatalogAdminRequest)(nil),             // 53: tayfam.core.v1.GetCatalogAdminRequest
-	(*GetCatalogAdminResponse)(nil),            // 54: tayfam.core.v1.GetCatalogAdminResponse
-	(*SaveCatalogInterestRequest)(nil),         // 55: tayfam.core.v1.SaveCatalogInterestRequest
-	(*SaveCatalogInterestResponse)(nil),        // 56: tayfam.core.v1.SaveCatalogInterestResponse
-	(*SaveCatalogEventTypeRequest)(nil),        // 57: tayfam.core.v1.SaveCatalogEventTypeRequest
-	(*SaveCatalogEventTypeResponse)(nil),       // 58: tayfam.core.v1.SaveCatalogEventTypeResponse
-	(*SaveCatalogBadgeRequest)(nil),            // 59: tayfam.core.v1.SaveCatalogBadgeRequest
-	(*SaveCatalogBadgeResponse)(nil),           // 60: tayfam.core.v1.SaveCatalogBadgeResponse
-	(*SaveCatalogStudyTagRequest)(nil),         // 61: tayfam.core.v1.SaveCatalogStudyTagRequest
-	(*SaveCatalogStudyTagResponse)(nil),        // 62: tayfam.core.v1.SaveCatalogStudyTagResponse
-	(*SaveCatalogScorePresetRequest)(nil),      // 63: tayfam.core.v1.SaveCatalogScorePresetRequest
-	(*SaveCatalogScorePresetResponse)(nil),     // 64: tayfam.core.v1.SaveCatalogScorePresetResponse
-	(*BlockDomainRequest)(nil),                 // 65: tayfam.core.v1.BlockDomainRequest
-	(*BlockDomainResponse)(nil),                // 66: tayfam.core.v1.BlockDomainResponse
-	(*UnblockDomainRequest)(nil),               // 67: tayfam.core.v1.UnblockDomainRequest
-	(*UnblockDomainResponse)(nil),              // 68: tayfam.core.v1.UnblockDomainResponse
-	(*ModerationTerm)(nil),                     // 69: tayfam.core.v1.ModerationTerm
-	(*ListModerationTermsRequest)(nil),         // 70: tayfam.core.v1.ListModerationTermsRequest
-	(*ListModerationTermsResponse)(nil),        // 71: tayfam.core.v1.ListModerationTermsResponse
-	(*AddModerationTermRequest)(nil),           // 72: tayfam.core.v1.AddModerationTermRequest
-	(*AddModerationTermResponse)(nil),          // 73: tayfam.core.v1.AddModerationTermResponse
-	(*RemoveModerationTermRequest)(nil),        // 74: tayfam.core.v1.RemoveModerationTermRequest
-	(*RemoveModerationTermResponse)(nil),       // 75: tayfam.core.v1.RemoveModerationTermResponse
-	(*ModerationFlag)(nil),                     // 76: tayfam.core.v1.ModerationFlag
-	(*ListModerationFlagsRequest)(nil),         // 77: tayfam.core.v1.ListModerationFlagsRequest
-	(*ListModerationFlagsResponse)(nil),        // 78: tayfam.core.v1.ListModerationFlagsResponse
-	(*DecideModerationFlagRequest)(nil),        // 79: tayfam.core.v1.DecideModerationFlagRequest
-	(*DecideModerationFlagResponse)(nil),       // 80: tayfam.core.v1.DecideModerationFlagResponse
-	(*ListUserTayfasResponse_Entry)(nil),       // 81: tayfam.core.v1.ListUserTayfasResponse.Entry
-	nil,                                        // 82: tayfam.core.v1.AdminCatalogScorePreset.LabelsEntry
-	nil,                                        // 83: tayfam.core.v1.CatalogPreviewField.LabelsEntry
-	nil,                                        // 84: tayfam.core.v1.CatalogPreviewComponent.LabelsEntry
-	(TayfaStatus)(0),                           // 85: tayfam.core.v1.TayfaStatus
-	(*timestamppb.Timestamp)(nil),              // 86: google.protobuf.Timestamp
-	(Role)(0),                                  // 87: tayfam.core.v1.Role
-	(MembershipStatus)(0),                      // 88: tayfam.core.v1.MembershipStatus
-	(ReportReason)(0),                          // 89: tayfam.core.v1.ReportReason
-	(ReportTargetType)(0),                      // 90: tayfam.core.v1.ReportTargetType
-	(ReportPriority)(0),                        // 91: tayfam.core.v1.ReportPriority
-	(*CatalogEventType)(nil),                   // 92: tayfam.core.v1.CatalogEventType
-	(CatalogStatus)(0),                         // 93: tayfam.core.v1.CatalogStatus
-	(*CatalogInterest)(nil),                    // 94: tayfam.core.v1.CatalogInterest
-	(*CatalogBadge)(nil),                       // 95: tayfam.core.v1.CatalogBadge
-	(*CatalogStudyTag)(nil),                    // 96: tayfam.core.v1.CatalogStudyTag
+	(BehaviorSignal)(0),                        // 6: tayfam.core.v1.BehaviorSignal
+	(*AdminTayfaSummary)(nil),                  // 7: tayfam.core.v1.AdminTayfaSummary
+	(*SearchTayfasRequest)(nil),                // 8: tayfam.core.v1.SearchTayfasRequest
+	(*SearchTayfasResponse)(nil),               // 9: tayfam.core.v1.SearchTayfasResponse
+	(*AdminServiceGetTayfaRequest)(nil),        // 10: tayfam.core.v1.AdminServiceGetTayfaRequest
+	(*AdminMember)(nil),                        // 11: tayfam.core.v1.AdminMember
+	(*AdminServiceGetTayfaResponse)(nil),       // 12: tayfam.core.v1.AdminServiceGetTayfaResponse
+	(*ListTayfaMembersRequest)(nil),            // 13: tayfam.core.v1.ListTayfaMembersRequest
+	(*ListTayfaMembersResponse)(nil),           // 14: tayfam.core.v1.ListTayfaMembersResponse
+	(*ListUserTayfasRequest)(nil),              // 15: tayfam.core.v1.ListUserTayfasRequest
+	(*ListUserTayfasResponse)(nil),             // 16: tayfam.core.v1.ListUserTayfasResponse
+	(*SuspendTayfaRequest)(nil),                // 17: tayfam.core.v1.SuspendTayfaRequest
+	(*SuspendTayfaResponse)(nil),               // 18: tayfam.core.v1.SuspendTayfaResponse
+	(*UnsuspendTayfaRequest)(nil),              // 19: tayfam.core.v1.UnsuspendTayfaRequest
+	(*UnsuspendTayfaResponse)(nil),             // 20: tayfam.core.v1.UnsuspendTayfaResponse
+	(*AdminServiceDeleteTayfaRequest)(nil),     // 21: tayfam.core.v1.AdminServiceDeleteTayfaRequest
+	(*AdminServiceDeleteTayfaResponse)(nil),    // 22: tayfam.core.v1.AdminServiceDeleteTayfaResponse
+	(*SetMemberRoleRequest)(nil),               // 23: tayfam.core.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),              // 24: tayfam.core.v1.SetMemberRoleResponse
+	(*ListPlatformReportsRequest)(nil),         // 25: tayfam.core.v1.ListPlatformReportsRequest
+	(*PlatformReport)(nil),                     // 26: tayfam.core.v1.PlatformReport
+	(*ListPlatformReportsResponse)(nil),        // 27: tayfam.core.v1.ListPlatformReportsResponse
+	(*GetReportedItemRequest)(nil),             // 28: tayfam.core.v1.GetReportedItemRequest
+	(*ReportedItem)(nil),                       // 29: tayfam.core.v1.ReportedItem
+	(*ReportedPlace)(nil),                      // 30: tayfam.core.v1.ReportedPlace
+	(*GetReportedMessagePhotoUrlRequest)(nil),  // 31: tayfam.core.v1.GetReportedMessagePhotoUrlRequest
+	(*GetReportedMessagePhotoUrlResponse)(nil), // 32: tayfam.core.v1.GetReportedMessagePhotoUrlResponse
+	(*GetReportEvidencePhotoUrlRequest)(nil),   // 33: tayfam.core.v1.GetReportEvidencePhotoUrlRequest
+	(*GetReportEvidencePhotoUrlResponse)(nil),  // 34: tayfam.core.v1.GetReportEvidencePhotoUrlResponse
+	(*GetReportedItemResponse)(nil),            // 35: tayfam.core.v1.GetReportedItemResponse
+	(*DecideReportRequest)(nil),                // 36: tayfam.core.v1.DecideReportRequest
+	(*DecideReportResponse)(nil),               // 37: tayfam.core.v1.DecideReportResponse
+	(*GetStatsRequest)(nil),                    // 38: tayfam.core.v1.GetStatsRequest
+	(*GetStatsResponse)(nil),                   // 39: tayfam.core.v1.GetStatsResponse
+	(*JobRun)(nil),                             // 40: tayfam.core.v1.JobRun
+	(*DiscoverQueueEntry)(nil),                 // 41: tayfam.core.v1.DiscoverQueueEntry
+	(*ListDiscoverQueueRequest)(nil),           // 42: tayfam.core.v1.ListDiscoverQueueRequest
+	(*ListDiscoverQueueResponse)(nil),          // 43: tayfam.core.v1.ListDiscoverQueueResponse
+	(*ApproveDiscoverRequest)(nil),             // 44: tayfam.core.v1.ApproveDiscoverRequest
+	(*ApproveDiscoverResponse)(nil),            // 45: tayfam.core.v1.ApproveDiscoverResponse
+	(*RejectDiscoverRequest)(nil),              // 46: tayfam.core.v1.RejectDiscoverRequest
+	(*RejectDiscoverResponse)(nil),             // 47: tayfam.core.v1.RejectDiscoverResponse
+	(*AdminCatalogEventType)(nil),              // 48: tayfam.core.v1.AdminCatalogEventType
+	(*AdminCatalogScorePreset)(nil),            // 49: tayfam.core.v1.AdminCatalogScorePreset
+	(*AdminBlockedDomain)(nil),                 // 50: tayfam.core.v1.AdminBlockedDomain
+	(*CatalogPreviewField)(nil),                // 51: tayfam.core.v1.CatalogPreviewField
+	(*CatalogPreviewComponent)(nil),            // 52: tayfam.core.v1.CatalogPreviewComponent
+	(*CatalogCheck)(nil),                       // 53: tayfam.core.v1.CatalogCheck
+	(*GetCatalogAdminRequest)(nil),             // 54: tayfam.core.v1.GetCatalogAdminRequest
+	(*GetCatalogAdminResponse)(nil),            // 55: tayfam.core.v1.GetCatalogAdminResponse
+	(*SaveCatalogInterestRequest)(nil),         // 56: tayfam.core.v1.SaveCatalogInterestRequest
+	(*SaveCatalogInterestResponse)(nil),        // 57: tayfam.core.v1.SaveCatalogInterestResponse
+	(*SaveCatalogEventTypeRequest)(nil),        // 58: tayfam.core.v1.SaveCatalogEventTypeRequest
+	(*SaveCatalogEventTypeResponse)(nil),       // 59: tayfam.core.v1.SaveCatalogEventTypeResponse
+	(*SaveCatalogBadgeRequest)(nil),            // 60: tayfam.core.v1.SaveCatalogBadgeRequest
+	(*SaveCatalogBadgeResponse)(nil),           // 61: tayfam.core.v1.SaveCatalogBadgeResponse
+	(*SaveCatalogStudyTagRequest)(nil),         // 62: tayfam.core.v1.SaveCatalogStudyTagRequest
+	(*SaveCatalogStudyTagResponse)(nil),        // 63: tayfam.core.v1.SaveCatalogStudyTagResponse
+	(*SaveCatalogScorePresetRequest)(nil),      // 64: tayfam.core.v1.SaveCatalogScorePresetRequest
+	(*SaveCatalogScorePresetResponse)(nil),     // 65: tayfam.core.v1.SaveCatalogScorePresetResponse
+	(*BlockDomainRequest)(nil),                 // 66: tayfam.core.v1.BlockDomainRequest
+	(*BlockDomainResponse)(nil),                // 67: tayfam.core.v1.BlockDomainResponse
+	(*UnblockDomainRequest)(nil),               // 68: tayfam.core.v1.UnblockDomainRequest
+	(*UnblockDomainResponse)(nil),              // 69: tayfam.core.v1.UnblockDomainResponse
+	(*ModerationTerm)(nil),                     // 70: tayfam.core.v1.ModerationTerm
+	(*ListModerationTermsRequest)(nil),         // 71: tayfam.core.v1.ListModerationTermsRequest
+	(*ListModerationTermsResponse)(nil),        // 72: tayfam.core.v1.ListModerationTermsResponse
+	(*AddModerationTermRequest)(nil),           // 73: tayfam.core.v1.AddModerationTermRequest
+	(*AddModerationTermResponse)(nil),          // 74: tayfam.core.v1.AddModerationTermResponse
+	(*RemoveModerationTermRequest)(nil),        // 75: tayfam.core.v1.RemoveModerationTermRequest
+	(*RemoveModerationTermResponse)(nil),       // 76: tayfam.core.v1.RemoveModerationTermResponse
+	(*ModerationFlag)(nil),                     // 77: tayfam.core.v1.ModerationFlag
+	(*ListModerationFlagsRequest)(nil),         // 78: tayfam.core.v1.ListModerationFlagsRequest
+	(*ListModerationFlagsResponse)(nil),        // 79: tayfam.core.v1.ListModerationFlagsResponse
+	(*DecideModerationFlagRequest)(nil),        // 80: tayfam.core.v1.DecideModerationFlagRequest
+	(*DecideModerationFlagResponse)(nil),       // 81: tayfam.core.v1.DecideModerationFlagResponse
+	(*BehaviorFlag)(nil),                       // 82: tayfam.core.v1.BehaviorFlag
+	(*ListBehaviorFlagsRequest)(nil),           // 83: tayfam.core.v1.ListBehaviorFlagsRequest
+	(*ListBehaviorFlagsResponse)(nil),          // 84: tayfam.core.v1.ListBehaviorFlagsResponse
+	(*DecideBehaviorFlagRequest)(nil),          // 85: tayfam.core.v1.DecideBehaviorFlagRequest
+	(*DecideBehaviorFlagResponse)(nil),         // 86: tayfam.core.v1.DecideBehaviorFlagResponse
+	(*ListUserTayfasResponse_Entry)(nil),       // 87: tayfam.core.v1.ListUserTayfasResponse.Entry
+	nil,                                        // 88: tayfam.core.v1.AdminCatalogScorePreset.LabelsEntry
+	nil,                                        // 89: tayfam.core.v1.CatalogPreviewField.LabelsEntry
+	nil,                                        // 90: tayfam.core.v1.CatalogPreviewComponent.LabelsEntry
+	(TayfaStatus)(0),                           // 91: tayfam.core.v1.TayfaStatus
+	(*timestamppb.Timestamp)(nil),              // 92: google.protobuf.Timestamp
+	(Role)(0),                                  // 93: tayfam.core.v1.Role
+	(MembershipStatus)(0),                      // 94: tayfam.core.v1.MembershipStatus
+	(ReportReason)(0),                          // 95: tayfam.core.v1.ReportReason
+	(ReportTargetType)(0),                      // 96: tayfam.core.v1.ReportTargetType
+	(ReportPriority)(0),                        // 97: tayfam.core.v1.ReportPriority
+	(*CatalogEventType)(nil),                   // 98: tayfam.core.v1.CatalogEventType
+	(CatalogStatus)(0),                         // 99: tayfam.core.v1.CatalogStatus
+	(*CatalogInterest)(nil),                    // 100: tayfam.core.v1.CatalogInterest
+	(*CatalogBadge)(nil),                       // 101: tayfam.core.v1.CatalogBadge
+	(*CatalogStudyTag)(nil),                    // 102: tayfam.core.v1.CatalogStudyTag
 }
 var file_tayfam_core_v1_admin_proto_depIdxs = []int32{
-	85,  // 0: tayfam.core.v1.AdminTayfaSummary.status:type_name -> tayfam.core.v1.TayfaStatus
-	86,  // 1: tayfam.core.v1.AdminTayfaSummary.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 2: tayfam.core.v1.AdminTayfaSummary.suspend_time:type_name -> google.protobuf.Timestamp
-	86,  // 3: tayfam.core.v1.AdminTayfaSummary.delete_time:type_name -> google.protobuf.Timestamp
-	86,  // 4: tayfam.core.v1.AdminTayfaSummary.deletion_scheduled_time:type_name -> google.protobuf.Timestamp
-	6,   // 5: tayfam.core.v1.SearchTayfasResponse.tayfas:type_name -> tayfam.core.v1.AdminTayfaSummary
-	87,  // 6: tayfam.core.v1.AdminMember.role:type_name -> tayfam.core.v1.Role
-	88,  // 7: tayfam.core.v1.AdminMember.status:type_name -> tayfam.core.v1.MembershipStatus
-	86,  // 8: tayfam.core.v1.AdminMember.join_time:type_name -> google.protobuf.Timestamp
-	89,  // 9: tayfam.core.v1.AdminMember.ban_reason:type_name -> tayfam.core.v1.ReportReason
-	6,   // 10: tayfam.core.v1.AdminServiceGetTayfaResponse.tayfa:type_name -> tayfam.core.v1.AdminTayfaSummary
-	10,  // 11: tayfam.core.v1.AdminServiceGetTayfaResponse.staff:type_name -> tayfam.core.v1.AdminMember
-	10,  // 12: tayfam.core.v1.ListTayfaMembersResponse.members:type_name -> tayfam.core.v1.AdminMember
-	81,  // 13: tayfam.core.v1.ListUserTayfasResponse.tayfas:type_name -> tayfam.core.v1.ListUserTayfasResponse.Entry
-	87,  // 14: tayfam.core.v1.SetMemberRoleRequest.role:type_name -> tayfam.core.v1.Role
-	90,  // 15: tayfam.core.v1.PlatformReport.target_type:type_name -> tayfam.core.v1.ReportTargetType
-	89,  // 16: tayfam.core.v1.PlatformReport.reason:type_name -> tayfam.core.v1.ReportReason
-	91,  // 17: tayfam.core.v1.PlatformReport.priority:type_name -> tayfam.core.v1.ReportPriority
-	86,  // 18: tayfam.core.v1.PlatformReport.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 19: tayfam.core.v1.PlatformReport.escalate_time:type_name -> google.protobuf.Timestamp
+	91,  // 0: tayfam.core.v1.AdminTayfaSummary.status:type_name -> tayfam.core.v1.TayfaStatus
+	92,  // 1: tayfam.core.v1.AdminTayfaSummary.create_time:type_name -> google.protobuf.Timestamp
+	92,  // 2: tayfam.core.v1.AdminTayfaSummary.suspend_time:type_name -> google.protobuf.Timestamp
+	92,  // 3: tayfam.core.v1.AdminTayfaSummary.delete_time:type_name -> google.protobuf.Timestamp
+	92,  // 4: tayfam.core.v1.AdminTayfaSummary.deletion_scheduled_time:type_name -> google.protobuf.Timestamp
+	7,   // 5: tayfam.core.v1.SearchTayfasResponse.tayfas:type_name -> tayfam.core.v1.AdminTayfaSummary
+	93,  // 6: tayfam.core.v1.AdminMember.role:type_name -> tayfam.core.v1.Role
+	94,  // 7: tayfam.core.v1.AdminMember.status:type_name -> tayfam.core.v1.MembershipStatus
+	92,  // 8: tayfam.core.v1.AdminMember.join_time:type_name -> google.protobuf.Timestamp
+	95,  // 9: tayfam.core.v1.AdminMember.ban_reason:type_name -> tayfam.core.v1.ReportReason
+	7,   // 10: tayfam.core.v1.AdminServiceGetTayfaResponse.tayfa:type_name -> tayfam.core.v1.AdminTayfaSummary
+	11,  // 11: tayfam.core.v1.AdminServiceGetTayfaResponse.staff:type_name -> tayfam.core.v1.AdminMember
+	11,  // 12: tayfam.core.v1.ListTayfaMembersResponse.members:type_name -> tayfam.core.v1.AdminMember
+	87,  // 13: tayfam.core.v1.ListUserTayfasResponse.tayfas:type_name -> tayfam.core.v1.ListUserTayfasResponse.Entry
+	93,  // 14: tayfam.core.v1.SetMemberRoleRequest.role:type_name -> tayfam.core.v1.Role
+	96,  // 15: tayfam.core.v1.PlatformReport.target_type:type_name -> tayfam.core.v1.ReportTargetType
+	95,  // 16: tayfam.core.v1.PlatformReport.reason:type_name -> tayfam.core.v1.ReportReason
+	97,  // 17: tayfam.core.v1.PlatformReport.priority:type_name -> tayfam.core.v1.ReportPriority
+	92,  // 18: tayfam.core.v1.PlatformReport.create_time:type_name -> google.protobuf.Timestamp
+	92,  // 19: tayfam.core.v1.PlatformReport.escalate_time:type_name -> google.protobuf.Timestamp
 	0,   // 20: tayfam.core.v1.PlatformReport.decision:type_name -> tayfam.core.v1.PlatformDecision
-	86,  // 21: tayfam.core.v1.PlatformReport.decide_time:type_name -> google.protobuf.Timestamp
-	25,  // 22: tayfam.core.v1.ListPlatformReportsResponse.reports:type_name -> tayfam.core.v1.PlatformReport
-	90,  // 23: tayfam.core.v1.ReportedItem.target_type:type_name -> tayfam.core.v1.ReportTargetType
-	86,  // 24: tayfam.core.v1.ReportedItem.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 25: tayfam.core.v1.ReportedItem.delete_time:type_name -> google.protobuf.Timestamp
-	86,  // 26: tayfam.core.v1.ReportedItem.media_expire_time:type_name -> google.protobuf.Timestamp
-	29,  // 27: tayfam.core.v1.ReportedItem.place:type_name -> tayfam.core.v1.ReportedPlace
-	86,  // 28: tayfam.core.v1.GetReportedMessagePhotoUrlResponse.expire_time:type_name -> google.protobuf.Timestamp
-	86,  // 29: tayfam.core.v1.GetReportEvidencePhotoUrlResponse.expire_time:type_name -> google.protobuf.Timestamp
-	25,  // 30: tayfam.core.v1.GetReportedItemResponse.report:type_name -> tayfam.core.v1.PlatformReport
-	28,  // 31: tayfam.core.v1.GetReportedItemResponse.item:type_name -> tayfam.core.v1.ReportedItem
+	92,  // 21: tayfam.core.v1.PlatformReport.decide_time:type_name -> google.protobuf.Timestamp
+	26,  // 22: tayfam.core.v1.ListPlatformReportsResponse.reports:type_name -> tayfam.core.v1.PlatformReport
+	96,  // 23: tayfam.core.v1.ReportedItem.target_type:type_name -> tayfam.core.v1.ReportTargetType
+	92,  // 24: tayfam.core.v1.ReportedItem.create_time:type_name -> google.protobuf.Timestamp
+	92,  // 25: tayfam.core.v1.ReportedItem.delete_time:type_name -> google.protobuf.Timestamp
+	92,  // 26: tayfam.core.v1.ReportedItem.media_expire_time:type_name -> google.protobuf.Timestamp
+	30,  // 27: tayfam.core.v1.ReportedItem.place:type_name -> tayfam.core.v1.ReportedPlace
+	92,  // 28: tayfam.core.v1.GetReportedMessagePhotoUrlResponse.expire_time:type_name -> google.protobuf.Timestamp
+	92,  // 29: tayfam.core.v1.GetReportEvidencePhotoUrlResponse.expire_time:type_name -> google.protobuf.Timestamp
+	26,  // 30: tayfam.core.v1.GetReportedItemResponse.report:type_name -> tayfam.core.v1.PlatformReport
+	29,  // 31: tayfam.core.v1.GetReportedItemResponse.item:type_name -> tayfam.core.v1.ReportedItem
 	0,   // 32: tayfam.core.v1.DecideReportRequest.decision:type_name -> tayfam.core.v1.PlatformDecision
-	39,  // 33: tayfam.core.v1.GetStatsResponse.job_runs:type_name -> tayfam.core.v1.JobRun
-	86,  // 34: tayfam.core.v1.JobRun.finish_time:type_name -> google.protobuf.Timestamp
-	86,  // 35: tayfam.core.v1.JobRun.last_success_time:type_name -> google.protobuf.Timestamp
-	86,  // 36: tayfam.core.v1.DiscoverQueueEntry.create_time:type_name -> google.protobuf.Timestamp
+	40,  // 33: tayfam.core.v1.GetStatsResponse.job_runs:type_name -> tayfam.core.v1.JobRun
+	92,  // 34: tayfam.core.v1.JobRun.finish_time:type_name -> google.protobuf.Timestamp
+	92,  // 35: tayfam.core.v1.JobRun.last_success_time:type_name -> google.protobuf.Timestamp
+	92,  // 36: tayfam.core.v1.DiscoverQueueEntry.create_time:type_name -> google.protobuf.Timestamp
 	1,   // 37: tayfam.core.v1.DiscoverQueueEntry.status:type_name -> tayfam.core.v1.DiscoverReviewStatus
 	2,   // 38: tayfam.core.v1.DiscoverQueueEntry.drop_reason:type_name -> tayfam.core.v1.DiscoverDropReason
-	86,  // 39: tayfam.core.v1.DiscoverQueueEntry.request_time:type_name -> google.protobuf.Timestamp
-	86,  // 40: tayfam.core.v1.DiscoverQueueEntry.status_change_time:type_name -> google.protobuf.Timestamp
-	40,  // 41: tayfam.core.v1.ListDiscoverQueueResponse.entries:type_name -> tayfam.core.v1.DiscoverQueueEntry
-	92,  // 42: tayfam.core.v1.AdminCatalogEventType.type:type_name -> tayfam.core.v1.CatalogEventType
-	82,  // 43: tayfam.core.v1.AdminCatalogScorePreset.labels:type_name -> tayfam.core.v1.AdminCatalogScorePreset.LabelsEntry
-	93,  // 44: tayfam.core.v1.AdminCatalogScorePreset.status:type_name -> tayfam.core.v1.CatalogStatus
-	86,  // 45: tayfam.core.v1.AdminBlockedDomain.create_time:type_name -> google.protobuf.Timestamp
-	83,  // 46: tayfam.core.v1.CatalogPreviewField.labels:type_name -> tayfam.core.v1.CatalogPreviewField.LabelsEntry
-	84,  // 47: tayfam.core.v1.CatalogPreviewComponent.labels:type_name -> tayfam.core.v1.CatalogPreviewComponent.LabelsEntry
-	50,  // 48: tayfam.core.v1.CatalogCheck.fields:type_name -> tayfam.core.v1.CatalogPreviewField
-	51,  // 49: tayfam.core.v1.CatalogCheck.components:type_name -> tayfam.core.v1.CatalogPreviewComponent
-	94,  // 50: tayfam.core.v1.GetCatalogAdminResponse.interests:type_name -> tayfam.core.v1.CatalogInterest
-	47,  // 51: tayfam.core.v1.GetCatalogAdminResponse.event_types:type_name -> tayfam.core.v1.AdminCatalogEventType
-	95,  // 52: tayfam.core.v1.GetCatalogAdminResponse.badges:type_name -> tayfam.core.v1.CatalogBadge
-	96,  // 53: tayfam.core.v1.GetCatalogAdminResponse.study_tags:type_name -> tayfam.core.v1.CatalogStudyTag
-	48,  // 54: tayfam.core.v1.GetCatalogAdminResponse.score_presets:type_name -> tayfam.core.v1.AdminCatalogScorePreset
-	49,  // 55: tayfam.core.v1.GetCatalogAdminResponse.blocked_domains:type_name -> tayfam.core.v1.AdminBlockedDomain
-	94,  // 56: tayfam.core.v1.SaveCatalogInterestRequest.interest:type_name -> tayfam.core.v1.CatalogInterest
-	52,  // 57: tayfam.core.v1.SaveCatalogInterestResponse.check:type_name -> tayfam.core.v1.CatalogCheck
-	92,  // 58: tayfam.core.v1.SaveCatalogEventTypeRequest.type:type_name -> tayfam.core.v1.CatalogEventType
-	52,  // 59: tayfam.core.v1.SaveCatalogEventTypeResponse.check:type_name -> tayfam.core.v1.CatalogCheck
-	95,  // 60: tayfam.core.v1.SaveCatalogBadgeRequest.badge:type_name -> tayfam.core.v1.CatalogBadge
-	52,  // 61: tayfam.core.v1.SaveCatalogBadgeResponse.check:type_name -> tayfam.core.v1.CatalogCheck
-	96,  // 62: tayfam.core.v1.SaveCatalogStudyTagRequest.tag:type_name -> tayfam.core.v1.CatalogStudyTag
-	52,  // 63: tayfam.core.v1.SaveCatalogStudyTagResponse.check:type_name -> tayfam.core.v1.CatalogCheck
-	48,  // 64: tayfam.core.v1.SaveCatalogScorePresetRequest.preset:type_name -> tayfam.core.v1.AdminCatalogScorePreset
-	52,  // 65: tayfam.core.v1.SaveCatalogScorePresetResponse.check:type_name -> tayfam.core.v1.CatalogCheck
+	92,  // 39: tayfam.core.v1.DiscoverQueueEntry.request_time:type_name -> google.protobuf.Timestamp
+	92,  // 40: tayfam.core.v1.DiscoverQueueEntry.status_change_time:type_name -> google.protobuf.Timestamp
+	41,  // 41: tayfam.core.v1.ListDiscoverQueueResponse.entries:type_name -> tayfam.core.v1.DiscoverQueueEntry
+	98,  // 42: tayfam.core.v1.AdminCatalogEventType.type:type_name -> tayfam.core.v1.CatalogEventType
+	88,  // 43: tayfam.core.v1.AdminCatalogScorePreset.labels:type_name -> tayfam.core.v1.AdminCatalogScorePreset.LabelsEntry
+	99,  // 44: tayfam.core.v1.AdminCatalogScorePreset.status:type_name -> tayfam.core.v1.CatalogStatus
+	92,  // 45: tayfam.core.v1.AdminBlockedDomain.create_time:type_name -> google.protobuf.Timestamp
+	89,  // 46: tayfam.core.v1.CatalogPreviewField.labels:type_name -> tayfam.core.v1.CatalogPreviewField.LabelsEntry
+	90,  // 47: tayfam.core.v1.CatalogPreviewComponent.labels:type_name -> tayfam.core.v1.CatalogPreviewComponent.LabelsEntry
+	51,  // 48: tayfam.core.v1.CatalogCheck.fields:type_name -> tayfam.core.v1.CatalogPreviewField
+	52,  // 49: tayfam.core.v1.CatalogCheck.components:type_name -> tayfam.core.v1.CatalogPreviewComponent
+	100, // 50: tayfam.core.v1.GetCatalogAdminResponse.interests:type_name -> tayfam.core.v1.CatalogInterest
+	48,  // 51: tayfam.core.v1.GetCatalogAdminResponse.event_types:type_name -> tayfam.core.v1.AdminCatalogEventType
+	101, // 52: tayfam.core.v1.GetCatalogAdminResponse.badges:type_name -> tayfam.core.v1.CatalogBadge
+	102, // 53: tayfam.core.v1.GetCatalogAdminResponse.study_tags:type_name -> tayfam.core.v1.CatalogStudyTag
+	49,  // 54: tayfam.core.v1.GetCatalogAdminResponse.score_presets:type_name -> tayfam.core.v1.AdminCatalogScorePreset
+	50,  // 55: tayfam.core.v1.GetCatalogAdminResponse.blocked_domains:type_name -> tayfam.core.v1.AdminBlockedDomain
+	100, // 56: tayfam.core.v1.SaveCatalogInterestRequest.interest:type_name -> tayfam.core.v1.CatalogInterest
+	53,  // 57: tayfam.core.v1.SaveCatalogInterestResponse.check:type_name -> tayfam.core.v1.CatalogCheck
+	98,  // 58: tayfam.core.v1.SaveCatalogEventTypeRequest.type:type_name -> tayfam.core.v1.CatalogEventType
+	53,  // 59: tayfam.core.v1.SaveCatalogEventTypeResponse.check:type_name -> tayfam.core.v1.CatalogCheck
+	101, // 60: tayfam.core.v1.SaveCatalogBadgeRequest.badge:type_name -> tayfam.core.v1.CatalogBadge
+	53,  // 61: tayfam.core.v1.SaveCatalogBadgeResponse.check:type_name -> tayfam.core.v1.CatalogCheck
+	102, // 62: tayfam.core.v1.SaveCatalogStudyTagRequest.tag:type_name -> tayfam.core.v1.CatalogStudyTag
+	53,  // 63: tayfam.core.v1.SaveCatalogStudyTagResponse.check:type_name -> tayfam.core.v1.CatalogCheck
+	49,  // 64: tayfam.core.v1.SaveCatalogScorePresetRequest.preset:type_name -> tayfam.core.v1.AdminCatalogScorePreset
+	53,  // 65: tayfam.core.v1.SaveCatalogScorePresetResponse.check:type_name -> tayfam.core.v1.CatalogCheck
 	3,   // 66: tayfam.core.v1.ModerationTerm.match:type_name -> tayfam.core.v1.ModerationMatch
 	4,   // 67: tayfam.core.v1.ModerationTerm.category:type_name -> tayfam.core.v1.ModerationCategory
-	86,  // 68: tayfam.core.v1.ModerationTerm.create_time:type_name -> google.protobuf.Timestamp
-	69,  // 69: tayfam.core.v1.ListModerationTermsResponse.terms:type_name -> tayfam.core.v1.ModerationTerm
+	92,  // 68: tayfam.core.v1.ModerationTerm.create_time:type_name -> google.protobuf.Timestamp
+	70,  // 69: tayfam.core.v1.ListModerationTermsResponse.terms:type_name -> tayfam.core.v1.ModerationTerm
 	3,   // 70: tayfam.core.v1.AddModerationTermRequest.match:type_name -> tayfam.core.v1.ModerationMatch
 	4,   // 71: tayfam.core.v1.AddModerationTermRequest.category:type_name -> tayfam.core.v1.ModerationCategory
 	4,   // 72: tayfam.core.v1.ModerationFlag.categories:type_name -> tayfam.core.v1.ModerationCategory
-	86,  // 73: tayfam.core.v1.ModerationFlag.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 74: tayfam.core.v1.ModerationFlag.update_time:type_name -> google.protobuf.Timestamp
-	76,  // 75: tayfam.core.v1.ListModerationFlagsResponse.flags:type_name -> tayfam.core.v1.ModerationFlag
+	92,  // 73: tayfam.core.v1.ModerationFlag.create_time:type_name -> google.protobuf.Timestamp
+	92,  // 74: tayfam.core.v1.ModerationFlag.update_time:type_name -> google.protobuf.Timestamp
+	77,  // 75: tayfam.core.v1.ListModerationFlagsResponse.flags:type_name -> tayfam.core.v1.ModerationFlag
 	5,   // 76: tayfam.core.v1.DecideModerationFlagRequest.decision:type_name -> tayfam.core.v1.ModerationDecision
-	6,   // 77: tayfam.core.v1.ListUserTayfasResponse.Entry.tayfa:type_name -> tayfam.core.v1.AdminTayfaSummary
-	87,  // 78: tayfam.core.v1.ListUserTayfasResponse.Entry.role:type_name -> tayfam.core.v1.Role
-	7,   // 79: tayfam.core.v1.AdminService.SearchTayfas:input_type -> tayfam.core.v1.SearchTayfasRequest
-	9,   // 80: tayfam.core.v1.AdminService.GetTayfa:input_type -> tayfam.core.v1.AdminServiceGetTayfaRequest
-	12,  // 81: tayfam.core.v1.AdminService.ListTayfaMembers:input_type -> tayfam.core.v1.ListTayfaMembersRequest
-	14,  // 82: tayfam.core.v1.AdminService.ListUserTayfas:input_type -> tayfam.core.v1.ListUserTayfasRequest
-	16,  // 83: tayfam.core.v1.AdminService.SuspendTayfa:input_type -> tayfam.core.v1.SuspendTayfaRequest
-	18,  // 84: tayfam.core.v1.AdminService.UnsuspendTayfa:input_type -> tayfam.core.v1.UnsuspendTayfaRequest
-	20,  // 85: tayfam.core.v1.AdminService.DeleteTayfa:input_type -> tayfam.core.v1.AdminServiceDeleteTayfaRequest
-	22,  // 86: tayfam.core.v1.AdminService.SetMemberRole:input_type -> tayfam.core.v1.SetMemberRoleRequest
-	24,  // 87: tayfam.core.v1.AdminService.ListPlatformReports:input_type -> tayfam.core.v1.ListPlatformReportsRequest
-	27,  // 88: tayfam.core.v1.AdminService.GetReportedItem:input_type -> tayfam.core.v1.GetReportedItemRequest
-	32,  // 89: tayfam.core.v1.AdminService.GetReportEvidencePhotoUrl:input_type -> tayfam.core.v1.GetReportEvidencePhotoUrlRequest
-	30,  // 90: tayfam.core.v1.AdminService.GetReportedMessagePhotoUrl:input_type -> tayfam.core.v1.GetReportedMessagePhotoUrlRequest
-	35,  // 91: tayfam.core.v1.AdminService.DecideReport:input_type -> tayfam.core.v1.DecideReportRequest
-	37,  // 92: tayfam.core.v1.AdminService.GetStats:input_type -> tayfam.core.v1.GetStatsRequest
-	41,  // 93: tayfam.core.v1.AdminService.ListDiscoverQueue:input_type -> tayfam.core.v1.ListDiscoverQueueRequest
-	43,  // 94: tayfam.core.v1.AdminService.ApproveDiscover:input_type -> tayfam.core.v1.ApproveDiscoverRequest
-	45,  // 95: tayfam.core.v1.AdminService.RejectDiscover:input_type -> tayfam.core.v1.RejectDiscoverRequest
-	53,  // 96: tayfam.core.v1.AdminService.GetCatalogAdmin:input_type -> tayfam.core.v1.GetCatalogAdminRequest
-	55,  // 97: tayfam.core.v1.AdminService.SaveCatalogInterest:input_type -> tayfam.core.v1.SaveCatalogInterestRequest
-	57,  // 98: tayfam.core.v1.AdminService.SaveCatalogEventType:input_type -> tayfam.core.v1.SaveCatalogEventTypeRequest
-	59,  // 99: tayfam.core.v1.AdminService.SaveCatalogBadge:input_type -> tayfam.core.v1.SaveCatalogBadgeRequest
-	61,  // 100: tayfam.core.v1.AdminService.SaveCatalogStudyTag:input_type -> tayfam.core.v1.SaveCatalogStudyTagRequest
-	63,  // 101: tayfam.core.v1.AdminService.SaveCatalogScorePreset:input_type -> tayfam.core.v1.SaveCatalogScorePresetRequest
-	65,  // 102: tayfam.core.v1.AdminService.BlockDomain:input_type -> tayfam.core.v1.BlockDomainRequest
-	67,  // 103: tayfam.core.v1.AdminService.UnblockDomain:input_type -> tayfam.core.v1.UnblockDomainRequest
-	70,  // 104: tayfam.core.v1.AdminService.ListModerationTerms:input_type -> tayfam.core.v1.ListModerationTermsRequest
-	72,  // 105: tayfam.core.v1.AdminService.AddModerationTerm:input_type -> tayfam.core.v1.AddModerationTermRequest
-	74,  // 106: tayfam.core.v1.AdminService.RemoveModerationTerm:input_type -> tayfam.core.v1.RemoveModerationTermRequest
-	77,  // 107: tayfam.core.v1.AdminService.ListModerationFlags:input_type -> tayfam.core.v1.ListModerationFlagsRequest
-	79,  // 108: tayfam.core.v1.AdminService.DecideModerationFlag:input_type -> tayfam.core.v1.DecideModerationFlagRequest
-	8,   // 109: tayfam.core.v1.AdminService.SearchTayfas:output_type -> tayfam.core.v1.SearchTayfasResponse
-	11,  // 110: tayfam.core.v1.AdminService.GetTayfa:output_type -> tayfam.core.v1.AdminServiceGetTayfaResponse
-	13,  // 111: tayfam.core.v1.AdminService.ListTayfaMembers:output_type -> tayfam.core.v1.ListTayfaMembersResponse
-	15,  // 112: tayfam.core.v1.AdminService.ListUserTayfas:output_type -> tayfam.core.v1.ListUserTayfasResponse
-	17,  // 113: tayfam.core.v1.AdminService.SuspendTayfa:output_type -> tayfam.core.v1.SuspendTayfaResponse
-	19,  // 114: tayfam.core.v1.AdminService.UnsuspendTayfa:output_type -> tayfam.core.v1.UnsuspendTayfaResponse
-	21,  // 115: tayfam.core.v1.AdminService.DeleteTayfa:output_type -> tayfam.core.v1.AdminServiceDeleteTayfaResponse
-	23,  // 116: tayfam.core.v1.AdminService.SetMemberRole:output_type -> tayfam.core.v1.SetMemberRoleResponse
-	26,  // 117: tayfam.core.v1.AdminService.ListPlatformReports:output_type -> tayfam.core.v1.ListPlatformReportsResponse
-	34,  // 118: tayfam.core.v1.AdminService.GetReportedItem:output_type -> tayfam.core.v1.GetReportedItemResponse
-	33,  // 119: tayfam.core.v1.AdminService.GetReportEvidencePhotoUrl:output_type -> tayfam.core.v1.GetReportEvidencePhotoUrlResponse
-	31,  // 120: tayfam.core.v1.AdminService.GetReportedMessagePhotoUrl:output_type -> tayfam.core.v1.GetReportedMessagePhotoUrlResponse
-	36,  // 121: tayfam.core.v1.AdminService.DecideReport:output_type -> tayfam.core.v1.DecideReportResponse
-	38,  // 122: tayfam.core.v1.AdminService.GetStats:output_type -> tayfam.core.v1.GetStatsResponse
-	42,  // 123: tayfam.core.v1.AdminService.ListDiscoverQueue:output_type -> tayfam.core.v1.ListDiscoverQueueResponse
-	44,  // 124: tayfam.core.v1.AdminService.ApproveDiscover:output_type -> tayfam.core.v1.ApproveDiscoverResponse
-	46,  // 125: tayfam.core.v1.AdminService.RejectDiscover:output_type -> tayfam.core.v1.RejectDiscoverResponse
-	54,  // 126: tayfam.core.v1.AdminService.GetCatalogAdmin:output_type -> tayfam.core.v1.GetCatalogAdminResponse
-	56,  // 127: tayfam.core.v1.AdminService.SaveCatalogInterest:output_type -> tayfam.core.v1.SaveCatalogInterestResponse
-	58,  // 128: tayfam.core.v1.AdminService.SaveCatalogEventType:output_type -> tayfam.core.v1.SaveCatalogEventTypeResponse
-	60,  // 129: tayfam.core.v1.AdminService.SaveCatalogBadge:output_type -> tayfam.core.v1.SaveCatalogBadgeResponse
-	62,  // 130: tayfam.core.v1.AdminService.SaveCatalogStudyTag:output_type -> tayfam.core.v1.SaveCatalogStudyTagResponse
-	64,  // 131: tayfam.core.v1.AdminService.SaveCatalogScorePreset:output_type -> tayfam.core.v1.SaveCatalogScorePresetResponse
-	66,  // 132: tayfam.core.v1.AdminService.BlockDomain:output_type -> tayfam.core.v1.BlockDomainResponse
-	68,  // 133: tayfam.core.v1.AdminService.UnblockDomain:output_type -> tayfam.core.v1.UnblockDomainResponse
-	71,  // 134: tayfam.core.v1.AdminService.ListModerationTerms:output_type -> tayfam.core.v1.ListModerationTermsResponse
-	73,  // 135: tayfam.core.v1.AdminService.AddModerationTerm:output_type -> tayfam.core.v1.AddModerationTermResponse
-	75,  // 136: tayfam.core.v1.AdminService.RemoveModerationTerm:output_type -> tayfam.core.v1.RemoveModerationTermResponse
-	78,  // 137: tayfam.core.v1.AdminService.ListModerationFlags:output_type -> tayfam.core.v1.ListModerationFlagsResponse
-	80,  // 138: tayfam.core.v1.AdminService.DecideModerationFlag:output_type -> tayfam.core.v1.DecideModerationFlagResponse
-	109, // [109:139] is the sub-list for method output_type
-	79,  // [79:109] is the sub-list for method input_type
-	79,  // [79:79] is the sub-list for extension type_name
-	79,  // [79:79] is the sub-list for extension extendee
-	0,   // [0:79] is the sub-list for field type_name
+	6,   // 77: tayfam.core.v1.BehaviorFlag.signals:type_name -> tayfam.core.v1.BehaviorSignal
+	92,  // 78: tayfam.core.v1.BehaviorFlag.create_time:type_name -> google.protobuf.Timestamp
+	92,  // 79: tayfam.core.v1.BehaviorFlag.update_time:type_name -> google.protobuf.Timestamp
+	82,  // 80: tayfam.core.v1.ListBehaviorFlagsResponse.flags:type_name -> tayfam.core.v1.BehaviorFlag
+	5,   // 81: tayfam.core.v1.DecideBehaviorFlagRequest.decision:type_name -> tayfam.core.v1.ModerationDecision
+	7,   // 82: tayfam.core.v1.ListUserTayfasResponse.Entry.tayfa:type_name -> tayfam.core.v1.AdminTayfaSummary
+	93,  // 83: tayfam.core.v1.ListUserTayfasResponse.Entry.role:type_name -> tayfam.core.v1.Role
+	8,   // 84: tayfam.core.v1.AdminService.SearchTayfas:input_type -> tayfam.core.v1.SearchTayfasRequest
+	10,  // 85: tayfam.core.v1.AdminService.GetTayfa:input_type -> tayfam.core.v1.AdminServiceGetTayfaRequest
+	13,  // 86: tayfam.core.v1.AdminService.ListTayfaMembers:input_type -> tayfam.core.v1.ListTayfaMembersRequest
+	15,  // 87: tayfam.core.v1.AdminService.ListUserTayfas:input_type -> tayfam.core.v1.ListUserTayfasRequest
+	17,  // 88: tayfam.core.v1.AdminService.SuspendTayfa:input_type -> tayfam.core.v1.SuspendTayfaRequest
+	19,  // 89: tayfam.core.v1.AdminService.UnsuspendTayfa:input_type -> tayfam.core.v1.UnsuspendTayfaRequest
+	21,  // 90: tayfam.core.v1.AdminService.DeleteTayfa:input_type -> tayfam.core.v1.AdminServiceDeleteTayfaRequest
+	23,  // 91: tayfam.core.v1.AdminService.SetMemberRole:input_type -> tayfam.core.v1.SetMemberRoleRequest
+	25,  // 92: tayfam.core.v1.AdminService.ListPlatformReports:input_type -> tayfam.core.v1.ListPlatformReportsRequest
+	28,  // 93: tayfam.core.v1.AdminService.GetReportedItem:input_type -> tayfam.core.v1.GetReportedItemRequest
+	33,  // 94: tayfam.core.v1.AdminService.GetReportEvidencePhotoUrl:input_type -> tayfam.core.v1.GetReportEvidencePhotoUrlRequest
+	31,  // 95: tayfam.core.v1.AdminService.GetReportedMessagePhotoUrl:input_type -> tayfam.core.v1.GetReportedMessagePhotoUrlRequest
+	36,  // 96: tayfam.core.v1.AdminService.DecideReport:input_type -> tayfam.core.v1.DecideReportRequest
+	38,  // 97: tayfam.core.v1.AdminService.GetStats:input_type -> tayfam.core.v1.GetStatsRequest
+	42,  // 98: tayfam.core.v1.AdminService.ListDiscoverQueue:input_type -> tayfam.core.v1.ListDiscoverQueueRequest
+	44,  // 99: tayfam.core.v1.AdminService.ApproveDiscover:input_type -> tayfam.core.v1.ApproveDiscoverRequest
+	46,  // 100: tayfam.core.v1.AdminService.RejectDiscover:input_type -> tayfam.core.v1.RejectDiscoverRequest
+	54,  // 101: tayfam.core.v1.AdminService.GetCatalogAdmin:input_type -> tayfam.core.v1.GetCatalogAdminRequest
+	56,  // 102: tayfam.core.v1.AdminService.SaveCatalogInterest:input_type -> tayfam.core.v1.SaveCatalogInterestRequest
+	58,  // 103: tayfam.core.v1.AdminService.SaveCatalogEventType:input_type -> tayfam.core.v1.SaveCatalogEventTypeRequest
+	60,  // 104: tayfam.core.v1.AdminService.SaveCatalogBadge:input_type -> tayfam.core.v1.SaveCatalogBadgeRequest
+	62,  // 105: tayfam.core.v1.AdminService.SaveCatalogStudyTag:input_type -> tayfam.core.v1.SaveCatalogStudyTagRequest
+	64,  // 106: tayfam.core.v1.AdminService.SaveCatalogScorePreset:input_type -> tayfam.core.v1.SaveCatalogScorePresetRequest
+	66,  // 107: tayfam.core.v1.AdminService.BlockDomain:input_type -> tayfam.core.v1.BlockDomainRequest
+	68,  // 108: tayfam.core.v1.AdminService.UnblockDomain:input_type -> tayfam.core.v1.UnblockDomainRequest
+	71,  // 109: tayfam.core.v1.AdminService.ListModerationTerms:input_type -> tayfam.core.v1.ListModerationTermsRequest
+	73,  // 110: tayfam.core.v1.AdminService.AddModerationTerm:input_type -> tayfam.core.v1.AddModerationTermRequest
+	75,  // 111: tayfam.core.v1.AdminService.RemoveModerationTerm:input_type -> tayfam.core.v1.RemoveModerationTermRequest
+	78,  // 112: tayfam.core.v1.AdminService.ListModerationFlags:input_type -> tayfam.core.v1.ListModerationFlagsRequest
+	80,  // 113: tayfam.core.v1.AdminService.DecideModerationFlag:input_type -> tayfam.core.v1.DecideModerationFlagRequest
+	83,  // 114: tayfam.core.v1.AdminService.ListBehaviorFlags:input_type -> tayfam.core.v1.ListBehaviorFlagsRequest
+	85,  // 115: tayfam.core.v1.AdminService.DecideBehaviorFlag:input_type -> tayfam.core.v1.DecideBehaviorFlagRequest
+	9,   // 116: tayfam.core.v1.AdminService.SearchTayfas:output_type -> tayfam.core.v1.SearchTayfasResponse
+	12,  // 117: tayfam.core.v1.AdminService.GetTayfa:output_type -> tayfam.core.v1.AdminServiceGetTayfaResponse
+	14,  // 118: tayfam.core.v1.AdminService.ListTayfaMembers:output_type -> tayfam.core.v1.ListTayfaMembersResponse
+	16,  // 119: tayfam.core.v1.AdminService.ListUserTayfas:output_type -> tayfam.core.v1.ListUserTayfasResponse
+	18,  // 120: tayfam.core.v1.AdminService.SuspendTayfa:output_type -> tayfam.core.v1.SuspendTayfaResponse
+	20,  // 121: tayfam.core.v1.AdminService.UnsuspendTayfa:output_type -> tayfam.core.v1.UnsuspendTayfaResponse
+	22,  // 122: tayfam.core.v1.AdminService.DeleteTayfa:output_type -> tayfam.core.v1.AdminServiceDeleteTayfaResponse
+	24,  // 123: tayfam.core.v1.AdminService.SetMemberRole:output_type -> tayfam.core.v1.SetMemberRoleResponse
+	27,  // 124: tayfam.core.v1.AdminService.ListPlatformReports:output_type -> tayfam.core.v1.ListPlatformReportsResponse
+	35,  // 125: tayfam.core.v1.AdminService.GetReportedItem:output_type -> tayfam.core.v1.GetReportedItemResponse
+	34,  // 126: tayfam.core.v1.AdminService.GetReportEvidencePhotoUrl:output_type -> tayfam.core.v1.GetReportEvidencePhotoUrlResponse
+	32,  // 127: tayfam.core.v1.AdminService.GetReportedMessagePhotoUrl:output_type -> tayfam.core.v1.GetReportedMessagePhotoUrlResponse
+	37,  // 128: tayfam.core.v1.AdminService.DecideReport:output_type -> tayfam.core.v1.DecideReportResponse
+	39,  // 129: tayfam.core.v1.AdminService.GetStats:output_type -> tayfam.core.v1.GetStatsResponse
+	43,  // 130: tayfam.core.v1.AdminService.ListDiscoverQueue:output_type -> tayfam.core.v1.ListDiscoverQueueResponse
+	45,  // 131: tayfam.core.v1.AdminService.ApproveDiscover:output_type -> tayfam.core.v1.ApproveDiscoverResponse
+	47,  // 132: tayfam.core.v1.AdminService.RejectDiscover:output_type -> tayfam.core.v1.RejectDiscoverResponse
+	55,  // 133: tayfam.core.v1.AdminService.GetCatalogAdmin:output_type -> tayfam.core.v1.GetCatalogAdminResponse
+	57,  // 134: tayfam.core.v1.AdminService.SaveCatalogInterest:output_type -> tayfam.core.v1.SaveCatalogInterestResponse
+	59,  // 135: tayfam.core.v1.AdminService.SaveCatalogEventType:output_type -> tayfam.core.v1.SaveCatalogEventTypeResponse
+	61,  // 136: tayfam.core.v1.AdminService.SaveCatalogBadge:output_type -> tayfam.core.v1.SaveCatalogBadgeResponse
+	63,  // 137: tayfam.core.v1.AdminService.SaveCatalogStudyTag:output_type -> tayfam.core.v1.SaveCatalogStudyTagResponse
+	65,  // 138: tayfam.core.v1.AdminService.SaveCatalogScorePreset:output_type -> tayfam.core.v1.SaveCatalogScorePresetResponse
+	67,  // 139: tayfam.core.v1.AdminService.BlockDomain:output_type -> tayfam.core.v1.BlockDomainResponse
+	69,  // 140: tayfam.core.v1.AdminService.UnblockDomain:output_type -> tayfam.core.v1.UnblockDomainResponse
+	72,  // 141: tayfam.core.v1.AdminService.ListModerationTerms:output_type -> tayfam.core.v1.ListModerationTermsResponse
+	74,  // 142: tayfam.core.v1.AdminService.AddModerationTerm:output_type -> tayfam.core.v1.AddModerationTermResponse
+	76,  // 143: tayfam.core.v1.AdminService.RemoveModerationTerm:output_type -> tayfam.core.v1.RemoveModerationTermResponse
+	79,  // 144: tayfam.core.v1.AdminService.ListModerationFlags:output_type -> tayfam.core.v1.ListModerationFlagsResponse
+	81,  // 145: tayfam.core.v1.AdminService.DecideModerationFlag:output_type -> tayfam.core.v1.DecideModerationFlagResponse
+	84,  // 146: tayfam.core.v1.AdminService.ListBehaviorFlags:output_type -> tayfam.core.v1.ListBehaviorFlagsResponse
+	86,  // 147: tayfam.core.v1.AdminService.DecideBehaviorFlag:output_type -> tayfam.core.v1.DecideBehaviorFlagResponse
+	116, // [116:148] is the sub-list for method output_type
+	84,  // [84:116] is the sub-list for method input_type
+	84,  // [84:84] is the sub-list for extension type_name
+	84,  // [84:84] is the sub-list for extension extendee
+	0,   // [0:84] is the sub-list for field type_name
 }
 
 func init() { file_tayfam_core_v1_admin_proto_init() }
@@ -5625,8 +6093,8 @@ func file_tayfam_core_v1_admin_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tayfam_core_v1_admin_proto_rawDesc), len(file_tayfam_core_v1_admin_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   79,
+			NumEnums:      7,
+			NumMessages:   84,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

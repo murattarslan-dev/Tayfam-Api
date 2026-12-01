@@ -691,6 +691,9 @@ func TestChangeNeedsRecentSignIn(t *testing.T) {
 		if strings.HasPrefix(path, "/moderasyon/") { // the term check's forms return to its page
 			page = "/moderasyon"
 		}
+		if strings.HasPrefix(path, "/davranis/") { // the behavior queue's form returns to it
+			page = "/davranis"
+		}
 		if path == "/katalog/tur" { // a catalog form returns to itself
 			page = "/katalog/tur?anahtar=chess"
 		}

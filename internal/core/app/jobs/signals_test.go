@@ -134,6 +134,15 @@ func TestBehaviorSignals(t *testing.T) {
 	for range 3 {
 		e.joined(t, small, userAt(now.Add(-day)), inWindow)
 	}
+	// Fewer than five joins in the week do not count, however new
+	// (the platform owner's decision of 2026-12-01).
+	few, _ := e.newTayfa(t)
+	for range 9 {
+		e.member(t, few)
+	}
+	for range signals.DefaultGrowthMinJoins - 1 {
+		e.joined(t, few, userAt(now.Add(-day)), inWindow)
+	}
 
 	// Departures: 4 of 12 left (33% > 30%); in another tayfa 3 of 13
 	// (23%); three members blocked the admin of a third (a stranger's block
@@ -178,7 +187,7 @@ func TestBehaviorSignals(t *testing.T) {
 	if f := e.flagsOf(t, blocked); len(f) != 1 || f[0].blockers.Int32 != 3 || f[0].departures.Int32 != 0 {
 		t.Fatalf("yönetici engeli işareti = %+v", f)
 	}
-	for name, tf := range map[string]id.ID{"şikâyet": quiet, "yüzde 60": settled, "küçük": small, "ayrılma": calm} {
+	for name, tf := range map[string]id.ID{"şikâyet": quiet, "yüzde 60": settled, "küçük": small, "az katılım": few, "ayrılma": calm} {
 		if f := e.flagsOf(t, tf); len(f) != 0 {
 			t.Errorf("%s: eşik altında işaret: %+v", name, f)
 		}

@@ -1514,3 +1514,28 @@ func TestModerationFlagHides(t *testing.T) {
 		t.Fatalf("kapanan tayfa işaretinden sonra öğe: %d", len(items))
 	}
 }
+
+// TestBehaviorFlagHides (T-15, ADR-0048; the platform owner's decision of
+// 2026-12-01): an open behavior flag on the tayfa keeps its events out of
+// Keşfet until the panel closes it; a user flag, even on the organizer,
+// hides nothing.
+func TestBehaviorFlagHides(t *testing.T) {
+	e := setup(t)
+	sc := e.scenario(t)
+	userFlag := id.New()
+	e.seedExec(t, `INSERT INTO behavior_flags (id, target_type, target_id, signals, reporters)
+		SELECT $1, 'user', created_by, ARRAY['reports'], 3 FROM events WHERE id = $2`, userFlag.PG(), sc.ev.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("kişi işaretiyle öğe: %d", len(items))
+	}
+	flag := id.New()
+	e.seedExec(t, `INSERT INTO behavior_flags (id, target_type, target_id, tayfa_id, signals, departures)
+		VALUES ($1, 'tayfa', $2, $2, ARRAY['departures'], 5)`, flag.PG(), sc.tf.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 0 {
+		t.Fatalf("tayfası işaretli etkinlik Keşfet'te: %+v", items)
+	}
+	e.seedExec(t, `UPDATE behavior_flags SET status = 'cleared', decided_at = now() WHERE id = $1`, flag.PG())
+	if items := e.feed(t, sc.viewer); len(items) != 1 {
+		t.Fatalf("kapanan işaretten sonra öğe: %d", len(items))
+	}
+}

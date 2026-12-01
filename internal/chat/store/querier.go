@@ -48,6 +48,14 @@ type Querier interface {
 	// Son 24 saatte istek olarak açılan konuşmalar (v7 günlük sınırı). Durumun
 	// sonradan değişmesi (kabul, ret) sayımı değiştirmez.
 	CountRecentRequests(ctx context.Context, arg CountRecentRequestsParams) (int64, error)
+	// Davranış sinyali: yabancılara toplu mesaj isteği (T-15; ADR-0012
+	// "Kötüye kullanım tespiti", ADR-0048; proje dokümanı 06-moderasyon §3:
+	// günlük istek sınırına 7 günde 3 kez ulaşmak). Pencerede, istek olarak
+	// açtığı konuşma sayısı bir günde (Europe/Istanbul) daily_requests'e
+	// ulaşan günlerin sayısı min_days'e ulaşan kişiler. Reddedilen istekler de
+	// sayılır. Yalnızca kimlik ve sayı okunur; mesaj ve karşı taraf okunmaz.
+	// Hesabı silinen kişinin requested_by alanı boştur, sayılmaz.
+	CountRequestLimitDays(ctx context.Context, arg CountRequestLimitDaysParams) ([]CountRequestLimitDaysRow, error)
 	// Gönderenin konuşmadaki mesaj sayısı (istek durumunda tek mesaj; silinen
 	// de sayılır).
 	CountSenderMessages(ctx context.Context, arg CountSenderMessagesParams) (int64, error)

@@ -16,7 +16,8 @@ import (
 // Behavior signals (T-15; ADR-0012, ADR-0048): the review queue of
 // behavior_flags. A flag is counts only: the queue shows the target (a
 // tayfa's name and state, or a user's display name), the signals and the
-// highest counts. The decision's audit entry names the tayfa or the user.
+// highest counts. An open tayfa flag keeps the tayfa's events out of Keşfet
+// until it is decided (discover_event_visible). The decision's audit entry names the tayfa or the user.
 
 // Platform audit actions of the behavior signals.
 const (

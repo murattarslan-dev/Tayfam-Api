@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$csrf := .CSRF}}
 <h1>Davranış sinyalleri</h1>
-<p class="hint">Günlük iş içerik okumadan yalnızca sayılara bakar: tayfa ya da kişi hakkında kısa sürede farklı kişilerden şikâyet, yeni hesaplarla hızlı büyüme, toplu çıkış ya da yöneticiyi engelleme ve günlük mesaj isteği sınırına tekrar tekrar ulaşma. Eşiği aşan tayfa ya da kişi burada işaretlenir. İşaret hiçbir şeyi gizlemez ya da engellemez; karar verildikten önceki olaylar o hedef için bir daha sayılmaz. Sayılar işaret açıkken görülen en yüksek değerlerdir.</p>
+<p class="hint">Günlük iş içerik okumadan yalnızca sayılara bakar: tayfa ya da kişi hakkında kısa sürede farklı kişilerden şikâyet, yeni hesaplarla hızlı büyüme, toplu çıkış ya da yöneticiyi engelleme ve günlük mesaj isteği sınırına tekrar tekrar ulaşma. Eşiği aşan tayfa ya da kişi burada işaretlenir. Tayfa işareti açıkken tayfanın etkinlikleri Keşfet'te görünmez (tayfa içi etkilenmez); kişi işareti hiçbir şeyi gizlemez. Karar verildikten önceki olaylar o hedef için bir daha sayılmaz. Sayılar işaret açıkken görülen en yüksek değerlerdir.</p>
 {{template "reauth" .}}
 
 {{if .Data.Flags}}

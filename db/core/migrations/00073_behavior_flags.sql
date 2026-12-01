@@ -20,10 +20,13 @@
 --                   'actioned' (işlem yapıldı) ile kapatır; kapanıştan önce
 --                   olan şeyler o hedef için bir daha sayılmaz.
 --
--- moderation_flags (00071, kelime filtresi) ayrı kalır: hedefi metindir,
--- kategorisi terim kategorisidir ve açık işaret Keşfet'i etkiler. Davranış
--- işareti yalnızca panelde görünür; Keşfet'i ve tayfayı etkilemez
--- (ADR-0048).
+-- moderation_flags (00071, kelime filtresi) ayrı kalır: hedefi metindir ve
+-- kategorisi terim kategorisidir (ADR-0048).
+--
+-- Keşfet (platform sahibinin 2026-12-01 kararı): tayfa hedefli açık davranış
+-- işareti, kelime filtresi gibi, panel işareti kapatana kadar tayfanın
+-- etkinliklerini Keşfet'ten gizler; discover_event_visible bir koşul daha
+-- alır. Tayfa içi etkilenmez. Kişi hedefli işaret Keşfet'i etkilemez.
 --
 -- Kişi tutan kolon yalnızca kişi hedefli işaretin target_id'sidir (identity
 -- kimliği; veritabanları arası foreign key yoktur, ADR-0002). Hesap
@@ -35,7 +38,8 @@
 -- Sinyal sorguları için dört kısmi indeks eklenir (şikâyet, katılım,
 -- ayrılma ve engelleme zamanı). Veri taşınmaz ve silinmez.
 --
--- Geri alma planı: Down tabloyu ve indeksleri siler; açık ve kapanmış
+-- Geri alma planı: Down discover_event_visible'ı 00071'deki haline döndürür,
+-- tabloyu ve indeksleri siler; açık ve kapanmış
 -- davranış işaretleri kaybolur (bir sonraki günlük çalışma eşiği aşan
 -- hedefleri yeniden işaretler). Uygulama kodu da birlikte geri alınmalıdır.
 
@@ -100,7 +104,61 @@ GRANT UPDATE (signals, reporters, joins, new_account_joins, departures, admin_bl
   ON behavior_flags TO core_app;
 GRANT DELETE ON behavior_flags TO core_app;
 
+-- Keşfet: tayfa hedefli açık davranış işareti tayfanın etkinliklerini
+-- gizler. Gövde 00071'deki tanımın aynısıdır, yalnızca son koşul eklenmiştir.
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION discover_event_visible(viewer uuid, ev uuid, at timestamptz) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM events e
+    WHERE e.id = ev
+      AND e.discoverable AND e.mode = 'in_person' AND e.status = 'scheduled' AND e.deleted_at IS NULL
+      AND e.ends_at > at AND e.starts_at < at + interval '30 days'
+      AND NOT EXISTS (SELECT 1 FROM memberships vm WHERE vm.tayfa_id = e.tayfa_id AND vm.user_id = viewer)
+      AND EXISTS (SELECT 1 FROM tayfa_modules tm
+                  WHERE tm.tayfa_id = e.tayfa_id AND tm.module = 'events' AND tm.enabled)
+      AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                      JOIN memberships bm ON bm.user_id = ub.blocked_id
+                      WHERE ub.blocker_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
+      AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                      JOIN memberships bm ON bm.user_id = ub.blocker_id
+                      WHERE ub.blocked_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
+      AND tayfa_discover_listable(e.tayfa_id)
+      AND NOT EXISTS (SELECT 1 FROM moderation_flags mf
+                      WHERE mf.status = 'open' AND mf.target_id IN (e.id, e.tayfa_id))
+      AND NOT EXISTS (SELECT 1 FROM behavior_flags bf
+                      WHERE bf.status = 'open' AND bf.target_type = 'tayfa' AND bf.target_id = e.tayfa_id)
+  )
+$$;
+-- +goose StatementEnd
+
 -- +goose Down
+
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION discover_event_visible(viewer uuid, ev uuid, at timestamptz) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM events e
+    WHERE e.id = ev
+      AND e.discoverable AND e.mode = 'in_person' AND e.status = 'scheduled' AND e.deleted_at IS NULL
+      AND e.ends_at > at AND e.starts_at < at + interval '30 days'
+      AND NOT EXISTS (SELECT 1 FROM memberships vm WHERE vm.tayfa_id = e.tayfa_id AND vm.user_id = viewer)
+      AND EXISTS (SELECT 1 FROM tayfa_modules tm
+                  WHERE tm.tayfa_id = e.tayfa_id AND tm.module = 'events' AND tm.enabled)
+      AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                      JOIN memberships bm ON bm.user_id = ub.blocked_id
+                      WHERE ub.blocker_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
+      AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                      JOIN memberships bm ON bm.user_id = ub.blocker_id
+                      WHERE ub.blocked_id = viewer AND bm.tayfa_id = e.tayfa_id AND bm.status = 'active')
+      AND tayfa_discover_listable(e.tayfa_id)
+      AND NOT EXISTS (SELECT 1 FROM moderation_flags mf
+                      WHERE mf.status = 'open' AND mf.target_id IN (e.id, e.tayfa_id))
+  )
+$$;
+-- +goose StatementEnd
 
 DROP INDEX user_blocks_created_at_idx;
 DROP INDEX audit_logs_member_left_idx;

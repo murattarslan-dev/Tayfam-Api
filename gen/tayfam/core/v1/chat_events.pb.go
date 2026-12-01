@@ -30,6 +30,7 @@ type ApplyChatEventRequest struct {
 	// Types that are valid to be assigned to Event:
 	//
 	//	*ApplyChatEventRequest_MediaReleased
+	//	*ApplyChatEventRequest_RequestsCounted
 	Event         isApplyChatEventRequest_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -95,6 +96,15 @@ func (x *ApplyChatEventRequest) GetMediaReleased() *ChatMediaReleased {
 	return nil
 }
 
+func (x *ApplyChatEventRequest) GetRequestsCounted() *ChatRequestsCounted {
+	if x != nil {
+		if x, ok := x.Event.(*ApplyChatEventRequest_RequestsCounted); ok {
+			return x.RequestsCounted
+		}
+	}
+	return nil
+}
+
 type isApplyChatEventRequest_Event interface {
 	isApplyChatEventRequest_Event()
 }
@@ -103,7 +113,13 @@ type ApplyChatEventRequest_MediaReleased struct {
 	MediaReleased *ChatMediaReleased `protobuf:"bytes,10,opt,name=media_released,json=mediaReleased,proto3,oneof"`
 }
 
+type ApplyChatEventRequest_RequestsCounted struct {
+	RequestsCounted *ChatRequestsCounted `protobuf:"bytes,11,opt,name=requests_counted,json=requestsCounted,proto3,oneof"`
+}
+
 func (*ApplyChatEventRequest_MediaReleased) isApplyChatEventRequest_Event() {}
+
+func (*ApplyChatEventRequest_RequestsCounted) isApplyChatEventRequest_Event() {}
 
 // ChatMediaReleased carries IDs only.
 type ChatMediaReleased struct {
@@ -195,23 +211,92 @@ func (*ApplyChatEventResponse) Descriptor() ([]byte, []int) {
 	return file_tayfam_core_v1_chat_events_proto_rawDescGZIP(), []int{2}
 }
 
+// ChatRequestsCounted carries a user ID and a count only.
+type ChatRequestsCounted struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Days within the window on which the user reached the daily request
+	// limit; at least 1.
+	LimitDays     int32                  `protobuf:"varint,2,opt,name=limit_days,json=limitDays,proto3" json:"limit_days,omitempty"`
+	WindowStart   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatRequestsCounted) Reset() {
+	*x = ChatRequestsCounted{}
+	mi := &file_tayfam_core_v1_chat_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatRequestsCounted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatRequestsCounted) ProtoMessage() {}
+
+func (x *ChatRequestsCounted) ProtoReflect() protoreflect.Message {
+	mi := &file_tayfam_core_v1_chat_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatRequestsCounted.ProtoReflect.Descriptor instead.
+func (*ChatRequestsCounted) Descriptor() ([]byte, []int) {
+	return file_tayfam_core_v1_chat_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ChatRequestsCounted) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ChatRequestsCounted) GetLimitDays() int32 {
+	if x != nil {
+		return x.LimitDays
+	}
+	return 0
+}
+
+func (x *ChatRequestsCounted) GetWindowStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WindowStart
+	}
+	return nil
+}
+
 var File_tayfam_core_v1_chat_events_proto protoreflect.FileDescriptor
 
 const file_tayfam_core_v1_chat_events_proto_rawDesc = "" +
 	"\n" +
-	" tayfam/core/v1/chat_events.proto\x12\x0etayfam.core.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x01\n" +
+	" tayfam/core/v1/chat_events.proto\x12\x0etayfam.core.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x02\n" +
 	"\x15ApplyChatEventRequest\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"occurredAt\x12J\n" +
 	"\x0emedia_released\x18\n" +
-	" \x01(\v2!.tayfam.core.v1.ChatMediaReleasedH\x00R\rmediaReleasedB\a\n" +
+	" \x01(\v2!.tayfam.core.v1.ChatMediaReleasedH\x00R\rmediaReleased\x12P\n" +
+	"\x10requests_counted\x18\v \x01(\v2#.tayfam.core.v1.ChatRequestsCountedH\x00R\x0frequestsCountedB\a\n" +
 	"\x05event\"O\n" +
 	"\x11ChatMediaReleased\x12\x1b\n" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\"\x18\n" +
-	"\x16ApplyChatEventResponse2s\n" +
+	"\x16ApplyChatEventResponse\"\x8c\x01\n" +
+	"\x13ChatRequestsCounted\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"limit_days\x18\x02 \x01(\x05R\tlimitDays\x12=\n" +
+	"\fwindow_start\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart2s\n" +
 	"\x10ChatEventService\x12_\n" +
 	"\x0eApplyChatEvent\x12%.tayfam.core.v1.ApplyChatEventRequest\x1a&.tayfam.core.v1.ApplyChatEventResponseB\xc1\x01\n" +
 	"\x12com.tayfam.core.v1B\x0fChatEventsProtoP\x01Z@github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1;corev1\xa2\x02\x03TCX\xaa\x02\x0eTayfam.Core.V1\xca\x02\x0eTayfam\\Core\\V1\xe2\x02\x1aTayfam\\Core\\V1\\GPBMetadata\xea\x02\x10Tayfam::Core::V1b\x06proto3"
@@ -228,23 +313,26 @@ func file_tayfam_core_v1_chat_events_proto_rawDescGZIP() []byte {
 	return file_tayfam_core_v1_chat_events_proto_rawDescData
 }
 
-var file_tayfam_core_v1_chat_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_tayfam_core_v1_chat_events_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_tayfam_core_v1_chat_events_proto_goTypes = []any{
 	(*ApplyChatEventRequest)(nil),  // 0: tayfam.core.v1.ApplyChatEventRequest
 	(*ChatMediaReleased)(nil),      // 1: tayfam.core.v1.ChatMediaReleased
 	(*ApplyChatEventResponse)(nil), // 2: tayfam.core.v1.ApplyChatEventResponse
-	(*timestamppb.Timestamp)(nil),  // 3: google.protobuf.Timestamp
+	(*ChatRequestsCounted)(nil),    // 3: tayfam.core.v1.ChatRequestsCounted
+	(*timestamppb.Timestamp)(nil),  // 4: google.protobuf.Timestamp
 }
 var file_tayfam_core_v1_chat_events_proto_depIdxs = []int32{
-	3, // 0: tayfam.core.v1.ApplyChatEventRequest.occurred_at:type_name -> google.protobuf.Timestamp
+	4, // 0: tayfam.core.v1.ApplyChatEventRequest.occurred_at:type_name -> google.protobuf.Timestamp
 	1, // 1: tayfam.core.v1.ApplyChatEventRequest.media_released:type_name -> tayfam.core.v1.ChatMediaReleased
-	0, // 2: tayfam.core.v1.ChatEventService.ApplyChatEvent:input_type -> tayfam.core.v1.ApplyChatEventRequest
-	2, // 3: tayfam.core.v1.ChatEventService.ApplyChatEvent:output_type -> tayfam.core.v1.ApplyChatEventResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 2: tayfam.core.v1.ApplyChatEventRequest.requests_counted:type_name -> tayfam.core.v1.ChatRequestsCounted
+	4, // 3: tayfam.core.v1.ChatRequestsCounted.window_start:type_name -> google.protobuf.Timestamp
+	0, // 4: tayfam.core.v1.ChatEventService.ApplyChatEvent:input_type -> tayfam.core.v1.ApplyChatEventRequest
+	2, // 5: tayfam.core.v1.ChatEventService.ApplyChatEvent:output_type -> tayfam.core.v1.ApplyChatEventResponse
+	5, // [5:6] is the sub-list for method output_type
+	4, // [4:5] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_tayfam_core_v1_chat_events_proto_init() }
@@ -254,6 +342,7 @@ func file_tayfam_core_v1_chat_events_proto_init() {
 	}
 	file_tayfam_core_v1_chat_events_proto_msgTypes[0].OneofWrappers = []any{
 		(*ApplyChatEventRequest_MediaReleased)(nil),
+		(*ApplyChatEventRequest_RequestsCounted)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -261,7 +350,7 @@ func file_tayfam_core_v1_chat_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tayfam_core_v1_chat_events_proto_rawDesc), len(file_tayfam_core_v1_chat_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

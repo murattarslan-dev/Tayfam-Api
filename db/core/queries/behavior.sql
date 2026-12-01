@@ -42,8 +42,8 @@ HAVING count(DISTINCT r.reporter_id) >= @min_reporters::int
 ORDER BY r.subject_user_id
 LIMIT @n;
 
--- Yeni hesaplarla hızlı büyüme: en az min_members aktif üyesi olan
--- tayfada pencerede katılanların yüzde min_new_percent'inden fazlasının
+-- Yeni hesaplarla hızlı büyüme: en az min_members aktif üyesi olan ve
+-- pencerede en az min_joins katılım alan tayfada pencerede katılanların yüzde min_new_percent'inden fazlasının
 -- hesabı new_account_floor'dan sonra açılmış (kimlikler UUIDv7'dir; kimlik
 -- açılış zamanına göre sıralanır). Kurucu sayılmaz.
 -- name: SignalGrowth :many
@@ -64,6 +64,7 @@ SELECT j.tayfa_id, j.joins::int AS joins, j.new_joins::int AS new_account_joins
 FROM joined j
 JOIN tayfas t ON t.id = j.tayfa_id
 WHERE t.deleted_at IS NULL
+  AND j.joins >= @min_joins::int
   AND (SELECT count(*) FROM memberships am WHERE am.tayfa_id = j.tayfa_id AND am.status = 'active') >= @min_members::int
   AND j.new_joins * 100 > j.joins * @min_new_percent::int
 ORDER BY j.tayfa_id

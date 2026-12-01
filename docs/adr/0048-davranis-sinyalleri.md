@@ -1,6 +1,8 @@
 # ADR-0048: Davranış sinyalleri günlük işi (behavior_flags)
 
-- **Durum:** Önerildi (T-15; platform sahibinin onayı bekleniyor)
+- **Durum:** Önerildi (T-15). Büyüme sinyalinin asgari katılımı ve Keşfet
+  etkisi ve mesaj isteği sinyalinde 5 isteğin "sınıra ulaştı" sayılması
+  platform sahibinin 2026-12-01 kararlarıdır (sohbet).
 - **Tarih:** 2026-12-01
 - **İlgili:** [ADR-0012](0012-dogum-tarihi-ve-kotuye-kullanim.md) ("Kötüye
   kullanım tespiti"), [ADR-0047](0047-kelime-filtresi.md),
@@ -35,7 +37,7 @@ Kelime filtresinin `moderation_flags` tablosu yeniden kullanılmaz; yapısı
 gerekçeli karar, denetim kaydı) aynen kopyalanır. Gerekçe: o tablonun
 hedefi metindir, kategorisi terim kategorisidir, açık işaret Keşfet'i
 etkiler ve tayfası zorunludur; davranış işaretinin hedefi kişi de olabilir
-ve hiçbir şeyi etkilemez. Ayrıca `moderation_flags` aynı anda başka hedef
+ve Keşfet'i yalnızca tayfa hedefliyken, tayfa düzeyinde etkiler. Ayrıca `moderation_flags` aynı anda başka hedef
 türlerine genişletiliyor (T-53); iki işi aynı şemaya bağlamamak çakışmayı
 önler.
 
@@ -61,9 +63,11 @@ türlerine genişletiliyor (T-53); iki işi aynı şemaya bağlamamak çakışma
   transaction'da, işin advisory kilidiyle:
   - Çoklu şikâyet: tayfaya (tayfa ya da içeriği) ve kişiye
     (`subject_user_id`) pencerede şikâyette bulunan farklı kişi sayısı.
-  - Hızlı büyüme: en az `MIN_MEMBERS` aktif üyesi olan tayfada pencerede
-    katılanların (kurucu hariç) yüzde `NEW_ACCOUNT_PERCENT`'inden fazlası
-    yeni hesap. **Hesap yaşı kullanıcı kimliğinden okunur:** kimlikler
+  - Hızlı büyüme: en az `MIN_MEMBERS` aktif üyesi olan ve pencerede en az
+    `GROWTH_MIN_JOINS` katılım (kurucu hariç) alan tayfada katılanların
+    yüzde `NEW_ACCOUNT_PERCENT`'inden fazlası yeni hesap. Asgari katılım
+    platform sahibinin kararıdır (2026-12-01): 7 günde 5'ten az katılım
+    varsa sinyal hesaplanmaz. **Hesap yaşı kullanıcı kimliğinden okunur:** kimlikler
     identity'de kayıtta üretilen UUIDv7'dir; ilk 48 bit oluşturma zamanıdır.
     core'a hesap açılış tarihi kopyalanmaz.
   - Toplu çıkış / yönetici engeli: pencerenin başındaki üye sayısı (bugünkü
@@ -87,6 +91,7 @@ türlerine genişletiliyor (T-53); iki işi aynı şemaya bağlamamak çakışma
 | `BEHAVIOR_SIGNAL_REPORTERS` | core | 3 |
 | `BEHAVIOR_SIGNAL_MIN_MEMBERS` | core | 10 |
 | `BEHAVIOR_SIGNAL_GROWTH_WINDOW` | core | 168h |
+| `BEHAVIOR_SIGNAL_GROWTH_MIN_JOINS` | core | 5 |
 | `BEHAVIOR_SIGNAL_NEW_ACCOUNT_PERCENT` | core | 60 (fazlası) |
 | `BEHAVIOR_SIGNAL_NEW_ACCOUNT_AGE` | core | 168h |
 | `BEHAVIOR_SIGNAL_DEPARTURES_WINDOW` | core | 168h |
@@ -107,7 +112,14 @@ engeller. Deploy manifestlerine değer eklenmez; varsayılanlar koddadır.
   aktif üye sayısı, durumu ya da kişinin görünen adı), sinyaller, sayılar.
 - Denetim kaydı: `moderation.signal_cleared` / `moderation.signal_actioned`;
   hedef tayfa ya da kullanıcı.
-- **İşaret hiçbir şeyi gizlemez ya da engellemez** (Keşfet dahil). İşlem
+- **Keşfet (platform sahibinin 2026-12-01 kararı):** tayfa hedefli açık
+  davranış işareti, kelime filtresiyle aynı biçimde, panel işareti
+  kapatana ("Sorun yok" / "İşlem yapıldı") kadar tayfanın etkinliklerini
+  Keşfet'ten gizler: `discover_event_visible` (migration 00073) bir koşul
+  daha alır; akış ve Keşfet'ten katılım aynı fonksiyonu kullanır. Tayfa
+  içi etkilenmez. Kişi hedefli işaretler (kişi şikâyeti, mesaj isteği)
+  Keşfet'i etkilemez.
+- Bunun dışında işaret hiçbir şeyi gizlemez ya da engellemez. İşlem
   panelin mevcut araçlarıyla yapılır (askı, yaptırım).
 
 ## Gerekçe
@@ -127,13 +139,15 @@ engeller. Deploy manifestlerine değer eklenmez; varsayılanlar koddadır.
   `DM_DAILY_REQUESTS` (varsayılan 5, alt sınır) istekle "sınıra ulaşıldı"
   sayılır. Sınırı 20 olan kişi için daha erken işaretler (yanlış pozitif
   yönünde). Tam ölçüm için dm paketinin sınır reddini kaydetmesi gerekir
-  (hassas alan); pilotta gerekirse ayrı iş.
+  (hassas alan). **Platform sahibinin kararı (2026-12-01):** şimdilik 5
+  kabulü kalır, dm paketine dokunulmaz; pilotta yanlış alarm çıkarsa ayrı
+  iş olarak yeniden değerlendirilir.
 - Kimliği UUIDv7 olmayan hesap (yalnızca testler) hesap yaşı için yanlış
   sonuç verir.
 - Çoklu şikâyet sinyali kişi için, kişinin içeriği hakkındaki şikâyetleri
   de sayar (`subject_user_id`).
-- İşaret Keşfet'i etkilemez; platform sahibi isterse ADR-0047'deki gibi bir
-  koşul ayrı karar olur.
+- `discover_event_visible` artık iki işaret tablosuna bakar; bir sonraki
+  değişiklik her iki koşulu da korumalıdır.
 - `moderation_flags`'ın kapanmış işaretlerinin saklama süresi (ADR-0047
   "Sonuçlar") bu PR'da ele alınmadı: o tablo T-53'te değişiyor; ayrı iş.
 
