@@ -246,6 +246,16 @@ const (
 	TargetHomeCountdown   = "home_countdown" // the countdown's title; its ID is the tayfa's
 )
 
+// FlagTargetGone is the status of an open flag closed by the retention job
+// because its target was deleted for good (moderation_flags.status; T-61,
+// ADR-0047 "Ek: saklama"). The panel's decisions are cleared and actioned.
+const FlagTargetGone = "target_gone"
+
+// FlagRetention: a closed flag is deleted this long after its decision, as
+// behavior flags are (ADR-0048), unless its target is under a legal hold
+// (ADR-0049).
+const FlagRetention = 365 * 24 * time.Hour
+
 // Target is what a flag is about. With Kind empty it is a tayfa's name and
 // description (Event zero) or an event's title and description. With Kind
 // set it is the item ID of that kind; Tayfa and Event are its context:

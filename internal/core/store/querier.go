@@ -309,6 +309,13 @@ type Querier interface {
 	ClearVocabularyCreator(ctx context.Context, userID pgtype.UUID) error
 	ClearVoteCloser(ctx context.Context, userID pgtype.UUID) error
 	ClearVoteOptionCreator(ctx context.Context, userID pgtype.UUID) error
+	// Saklama (T-56, T-61; ADR-0047 "Ek: saklama ve hedefi kalıcı silinen
+	// işaret").
+	// Hedefi kalıcı silinmiş açık işaret 'target_gone' ile kendiliğinden
+	// kapanır. Tayfa ve etkinlik işaretleri cascade ile gittiği için yalnızca
+	// ikinci aşamanın türlerine bakılır. Yasal bekletmesi olan hedefin
+	// (hedefin kendisi, etkinliği ya da tayfası) işaretine dokunulmaz.
+	CloseModerationFlagsWithoutTarget(ctx context.Context, arg CloseModerationFlagsWithoutTargetParams) (int64, error)
 	// Taraflardan biri ayrıldıktan 30 gün sonra kapanmamış ödünç kapanır.
 	CloseOrphanedLibraryLoans(ctx context.Context, arg CloseOrphanedLibraryLoansParams) ([]pgtype.UUID, error)
 	ClosePoll(ctx context.Context, arg ClosePollParams) (int64, error)
@@ -553,6 +560,9 @@ type Querier interface {
 	DeleteOldInvitationOutcomes(ctx context.Context, before pgtype.Timestamptz) (int64, error)
 	// 1 günden eski token'lar (ADR-0038 §5; retention işi).
 	DeleteOldJoinQRTokens(ctx context.Context, createdBefore pgtype.Timestamptz) (int64, error)
+	// Kapanmış işaret kararından bir yıl sonra silinir (behavior_flags ile
+	// aynı, ADR-0048); yasal bekletmesi olan hedefin işareti kalır.
+	DeleteOldModerationFlags(ctx context.Context, arg DeleteOldModerationFlagsParams) (int64, error)
 	DeleteOldNowCounters(ctx context.Context, before pgtype.Date) (int64, error)
 	// Saklama: 365 günden eski kapatılmamış satırlar (kapatılmışlar kalır).
 	DeleteOldOpenFriendSuggestions(ctx context.Context, before pgtype.Timestamptz) (int64, error)

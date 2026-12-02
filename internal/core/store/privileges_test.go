@@ -176,9 +176,10 @@ var wantAppPrivileges = map[string]string{
 	"blocked_domains": "DELETE,INSERT,SELECT,UPDATE(created_by)",
 	// Issue #372: terms are added and removed on the platform panel, never
 	// changed; a flag never moves to another target, only its categories,
-	// status and times are written.
+	// status and times are written. Issue #395: a closed flag goes a year
+	// after its decision.
 	"moderation_terms": "DELETE,INSERT,SELECT",
-	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
+	"moderation_flags": "DELETE,INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
 	// T-15: a behavior flag never moves to another target; it goes a year
 	// after its decision and with the user's account.
 	"behavior_flags": "DELETE,INSERT,SELECT,UPDATE(admin_blockers,decided_at,departures,dm_limit_days,joins,new_account_joins,reporters,signals,status,updated_at)",

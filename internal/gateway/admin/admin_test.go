@@ -462,6 +462,7 @@ func TestRoutesMatchContract(t *testing.T) {
 	opRe := regexp.MustCompile(`^    (get|post|put|patch|delete):$`)
 	var path string
 	ops := 0
+	documented := map[string]bool{}
 	for line := range strings.SplitSeq(string(spec), "\n") {
 		if m := pathRe.FindStringSubmatch(line); m != nil {
 			path = m[1]
@@ -472,14 +473,35 @@ func TestRoutesMatchContract(t *testing.T) {
 			continue
 		}
 		ops++
+		documented[strings.ToUpper(m[1])+" "+path] = true
 		p := strings.NewReplacer("{id}", tayfaID, "{file}", "panel.css", "{kind}", "tur").Replace(path)
 		w := e.do(e.req(strings.ToUpper(m[1]), p, "{}"))
 		if w.Code == http.StatusNotFound || w.Code == http.StatusMethodNotAllowed {
 			t.Errorf("sözleşmedeki %s %s sunulmuyor (%d)", m[1], path, w.Code)
 		}
 	}
-	if ops != 42 {
+	if ops != 48 {
 		t.Fatalf("sözleşmede %d işlem bulundu", ops)
+	}
+
+	// The other way round: every page and change the router registers is
+	// in the contract (the /moderasyon pages were missing, T-61).
+	src, err := os.ReadFile("admin.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := regexp.MustCompile(`(?m)^\s+(?:page|change)\("(GET|POST) ([^"]+)"`).FindAllStringSubmatch(string(src), -1)
+	if len(routes) < 30 {
+		t.Fatalf("yalnızca %d yol bulundu; ayrıştırma bozuk olabilir", len(routes))
+	}
+	for _, m := range routes {
+		p := strings.TrimSuffix(m[2], "{$}")
+		if p == "" {
+			p = "/"
+		}
+		if !documented[m[1]+" "+p] {
+			t.Errorf("yönlendiricideki %s %s sözleşmede yok", m[1], m[2])
+		}
 	}
 }
 
