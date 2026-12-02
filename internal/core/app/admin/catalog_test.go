@@ -54,7 +54,7 @@ func (e *env) changedEvents(t *testing.T) int {
 
 func typeInput(def string) TypeInput {
 	return TypeInput{
-		Key: testType, InterestKeys: []string{"general"}, Position: 9000, Labels: map[string]string{"tr": "Panel türü"},
+		Key: testType, InterestKeys: []string{"general"}, Position: 9000, Labels: map[string]string{"tr": "Panel türü", "en": "Panel type"},
 		Icon: "event", Modes: []string{catalog.ModeInPerson}, Status: catalog.StatusActive, Definition: []byte(def),
 	}
 }
@@ -64,7 +64,7 @@ func typeInput(def string) TypeInput {
 // administrator gets anywhere.
 func TestCatalogChangeNeedsReasonAndRecentSignIn(t *testing.T) {
 	e := setup(t)
-	in := catalog.Interest{Key: "dance", Position: 500, Labels: map[string]string{"tr": "Dans"}, Icon: "music_note", Status: catalog.StatusActive}
+	in := catalog.Interest{Key: "dance", Position: 500, Labels: map[string]string{"tr": "Dans", "en": "Dance"}, Icon: "music_note", Status: catalog.StatusActive}
 	_, err := e.svc.SaveInterest(ctx, e.claims, in, true, false, "kısa")
 	is(t, "gerekçesiz", err, apperr.ErrReasonRequired)
 	old := e.claims
@@ -141,7 +141,9 @@ func TestSaveInterest(t *testing.T) {
 		"olmayan anahtar":      {func(i *catalog.Interest) { i.Key = "nothere" }, false, "key"},
 		"bozuk anahtar":        {func(i *catalog.Interest) { i.Key = "Bad Key" }, true, "key"},
 		"Türkçe adsız":         {func(i *catalog.Interest) { i.Labels = map[string]string{"en": "Dance"} }, false, "labels"},
-		"iki satırlı ad":       {func(i *catalog.Interest) { i.Labels = map[string]string{"tr": "Da\nns"} }, false, "labels"},
+		"iki satırlı ad":       {func(i *catalog.Interest) { i.Labels = map[string]string{"tr": "Da\nns", "en": "Dance"} }, false, "labels"},
+		"İngilizce adsız":      {func(i *catalog.Interest) { i.Labels = map[string]string{"tr": "Dans"} }, false, "labels"},
+		"İngilizce adı boş":    {func(i *catalog.Interest) { i.Labels = map[string]string{"tr": "Dans", "en": ""} }, false, "labels"},
 		"bozuk ikon":           {func(i *catalog.Interest) { i.Icon = "<svg>" }, false, "icon"},
 		"bilinmeyen durum":     {func(i *catalog.Interest) { i.Status = "deleted" }, false, "status"},
 		"sıra sınır dışı":      {func(i *catalog.Interest) { i.Position = 10000 }, false, "position"},
@@ -168,7 +170,7 @@ func TestSaveInterest(t *testing.T) {
 
 func TestSaveEventType(t *testing.T) {
 	e := setup(t)
-	def := `{"components": [{"kind": "route"}, {"kind": "measure", "key": "distance", "labels": {"tr": "Mesafe"},
+	def := `{"components": [{"kind": "route"}, {"kind": "measure", "key": "distance", "labels": {"tr": "Mesafe", "en": "Distance"},
 	  "params": {"unit": "km", "scope": "total", "entered_by": "organizer", "showcase": true}}]}`
 
 	// Preview: the check describes the type, nothing is written.
@@ -205,7 +207,7 @@ func TestSaveEventType(t *testing.T) {
 		t.Fatalf("sıra değişikliği sürüm yaptı: %+v", res.Check)
 	}
 	// A new name: version 2; version 1 stays as it was.
-	in.Labels = map[string]string{"tr": "Yeni ad"}
+	in.Labels = map[string]string{"tr": "Yeni ad", "en": "New name"}
 	res, err = e.svc.SaveEventType(ctx, e.claims, in, false, reason)
 	must(t, err)
 	if !res.Check.NewVersion || res.Check.Version != 2 {
@@ -244,7 +246,7 @@ func TestSaveEventType(t *testing.T) {
 		t.Fatal("katalog sürümü geri gitti")
 	}
 
-	_, err = e.svc.SaveInterest(ctx, e.claims, catalog.Interest{Key: "old_interest", Position: 1, Labels: map[string]string{"tr": "Eski"},
+	_, err = e.svc.SaveInterest(ctx, e.claims, catalog.Interest{Key: "old_interest", Position: 1, Labels: map[string]string{"tr": "Eski", "en": "Old"},
 		Icon: "event", Status: catalog.StatusRetired}, true, false, reason)
 	must(t, err)
 	for name, c := range map[string]struct {
@@ -267,6 +269,22 @@ func TestSaveEventType(t *testing.T) {
 		"mod yok":                      {func(i *TypeInput) { i.Modes = nil }, "modes"},
 		"bilinmeyen mod":               {func(i *TypeInput) { i.Modes = []string{"hybrid"} }, "modes"},
 		"var olan tür":                 {func(i *TypeInput) { i.Key = "hike" }, "key"},
+		// Every label needs English too when written (ADR-0050).
+		"İngilizce adsız tür": {func(i *TypeInput) { i.Labels = map[string]string{"tr": "Panel türü"} }, "labels"},
+		"İngilizce adsız bileşen": {func(i *TypeInput) {
+			i.Definition = []byte(`{"components": [{"kind": "measure", "key": "distance", "labels": {"tr": "Mesafe"}, "params": {"unit": "km", "scope": "total", "entered_by": "organizer"}}]}`)
+		}, "definition"},
+		"İngilizce adsız alan": {func(i *TypeInput) {
+			i.Definition = []byte(`{"fields": [{"key": "level", "kind": "text", "labels": {"tr": "Seviye"}}]}`)
+		}, "definition"},
+		"İngilizce adsız seçenek": {func(i *TypeInput) {
+			i.Definition = []byte(`{"fields": [{"key": "level", "kind": "choice", "labels": {"tr": "Seviye", "en": "Level"},
+			  "options": ["a", "b"], "option_labels": {"a": {"tr": "A", "en": "A"}, "b": {"tr": "B"}}}]}`)
+		}, "definition"},
+		"İngilizce adsız günlük alanı": {func(i *TypeInput) {
+			i.Definition = []byte(`{"components": [{"kind": "log", "key": "catches", "labels": {"tr": "Av günlüğü", "en": "Catch log"},
+			  "params": {"fields": [{"key": "species", "kind": "text", "labels": {"tr": "Tür"}}]}}]}`)
+		}, "definition"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := typeInput(def)
@@ -274,6 +292,11 @@ func TestSaveEventType(t *testing.T) {
 			c.mod(&x)
 			_, err := e.svc.SaveEventType(ctx, e.claims, x, false, reason)
 			wantProblem(t, name, err, c.field)
+			// The preview (validate_only) reports the same problem.
+			res, err := e.svc.SaveEventType(ctx, e.claims, x, true, "")
+			if err != nil || res.Check.Field != c.field || res.Check.Problem == "" {
+				t.Fatalf("önizleme: %+v %v", res.Check, err)
+			}
 		})
 	}
 	// An offered preset that is in the catalog passes.
@@ -291,7 +314,7 @@ func TestTypeChangeKeepsBadgesValid(t *testing.T) {
 	e := setup(t)
 	_, err := e.svc.SaveEventType(ctx, e.claims, typeInput(`{}`), false, reason)
 	must(t, err)
-	b := catalog.Badge{Key: "t_panel_first", Scope: catalog.BadgeScopeUser, Position: 9000, Labels: map[string]string{"tr": "İlk panel"},
+	b := catalog.Badge{Key: "t_panel_first", Scope: catalog.BadgeScopeUser, Position: 9000, Labels: map[string]string{"tr": "İlk panel", "en": "First panel"},
 		Icon: "stars", Status: catalog.StatusActive, Rule: catalog.BadgeRule{Kind: catalog.RuleFirst, EventType: testType}}
 	_, err = e.svc.SaveBadge(ctx, e.claims, b, true, false, reason)
 	must(t, err)
@@ -312,7 +335,7 @@ func TestTypeChangeKeepsBadgesValid(t *testing.T) {
 
 func TestSaveBadge(t *testing.T) {
 	e := setup(t)
-	b := catalog.Badge{Key: "t_panel_ten", Scope: catalog.BadgeScopeUser, Position: 9000, Labels: map[string]string{"tr": "On etkinlik"},
+	b := catalog.Badge{Key: "t_panel_ten", Scope: catalog.BadgeScopeUser, Position: 9000, Labels: map[string]string{"tr": "On etkinlik", "en": "Ten events"},
 		Icon: "stars", Status: catalog.StatusActive,
 		Rule: catalog.BadgeRule{Kind: catalog.RuleThreshold, Metric: "attended", Value: 10, Period: catalog.PeriodAllTime}}
 	v0 := e.catalogVersion(t)
@@ -349,6 +372,9 @@ func TestSaveBadge(t *testing.T) {
 		"bilinmeyen kapsam": {func(x *catalog.Badge) { x.Key, x.Scope = "t_panel_v", "world" }, true, "scope"},
 		"var olan rozet":    {func(*catalog.Badge) {}, true, "key"},
 		"eşik sıfır":        {func(x *catalog.Badge) { x.Key, x.Rule.Value = "t_panel_u", 0 }, true, "rule"},
+		"İngilizce adsız": {func(x *catalog.Badge) {
+			x.Key, x.Labels = "t_panel_t", map[string]string{"tr": "Rozet"}
+		}, true, "labels"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := b2
@@ -362,7 +388,7 @@ func TestSaveBadge(t *testing.T) {
 func TestSaveStudyTag(t *testing.T) {
 	e := setup(t)
 	tag := func(key, parent string) catalog.StudyTag {
-		return catalog.StudyTag{Key: key, ParentKey: parent, Position: 50, Labels: map[string]string{"tr": "Etiket " + key}, Status: catalog.StatusActive}
+		return catalog.StudyTag{Key: key, ParentKey: parent, Position: 50, Labels: map[string]string{"tr": "Etiket " + key, "en": "Tag " + key}, Status: catalog.StatusActive}
 	}
 	v0 := e.catalogVersion(t)
 	// A level and a subject get their "Diğer"; a topic does not.
@@ -373,6 +399,10 @@ func TestSaveStudyTag(t *testing.T) {
 	if e.count(t, `SELECT count(*) FROM catalog_study_tags WHERE key IN ('kpss_other', 'kpss_tarih_other')`) != 2 ||
 		e.count(t, `SELECT count(*) FROM catalog_study_tags WHERE key = 'kpss_tarih_osmanli_other'`) != 0 {
 		t.Fatal("Diğer etiketleri")
+	}
+	// The "Diğer" the panel adds has both names (ADR-0050).
+	if e.count(t, `SELECT count(*) FROM catalog_study_tags WHERE key = 'kpss_other' AND labels = '{"tr": "Diğer", "en": "Other"}'`) != 1 {
+		t.Fatal("Diğer etiketinin adları")
 	}
 	if e.catalogVersion(t) != v0+3 {
 		t.Fatal("katalog sürümü")
@@ -395,7 +425,12 @@ func TestSaveStudyTag(t *testing.T) {
 			return x
 		}(), false, "key"},
 		"çok uzun anahtar": {tag("k"+strings.Repeat("a", 35), ""), true, "key"},
-		"var olan":         {tag("kpss", ""), true, "key"},
+		"İngilizce adsız": {func() catalog.StudyTag {
+			x := tag("kpss_z", "kpss")
+			x.Labels = map[string]string{"tr": "Etiket"}
+			return x
+		}(), true, "labels"},
+		"var olan": {tag("kpss", ""), true, "key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := e.svc.SaveStudyTag(ctx, e.claims, c.t, c.create, false, reason)
@@ -412,7 +447,7 @@ func TestSaveStudyTag(t *testing.T) {
 func TestSaveScorePreset(t *testing.T) {
 	e := setup(t)
 	v0, ev0 := e.catalogVersion(t), e.changedEvents(t)
-	p := ScorePreset{Key: "king", Position: 20, Labels: map[string]string{"tr": "King"},
+	p := ScorePreset{Key: "king", Position: 20, Labels: map[string]string{"tr": "King", "en": "King"},
 		Params: []byte(`{"players_min": 4, "players_max": 4, "side": "player", "rounds": "round", "winner": "high", "result": "points"}`),
 		Status: catalog.StatusActive}
 	_, err := e.svc.SaveScorePreset(ctx, e.claims, p, true, false, reason)

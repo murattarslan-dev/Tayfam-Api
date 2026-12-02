@@ -260,3 +260,17 @@ func CheckLabels(m map[string]string) error {
 	}
 	return nil
 }
+
+// CheckWriteLabels is CheckLabels for an entry being written on the
+// panel: English is required as well as Turkish (ADR-0050). Reading the
+// catalog stays with CheckLabels; the database's CHECKs (00075) ask every
+// stored row for English.
+func CheckWriteLabels(m map[string]string) error {
+	if err := CheckLabels(m); err != nil {
+		return err
+	}
+	if _, ok := m["en"]; !ok {
+		return errors.New("en adı yok")
+	}
+	return nil
+}

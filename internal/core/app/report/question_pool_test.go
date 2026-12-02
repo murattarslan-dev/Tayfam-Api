@@ -29,7 +29,7 @@ func TestReportQuestionPool(t *testing.T) {
 	e.ann, err = announcement.New(announcement.Config{Pool: d.App, Now: now})
 	must(t, err)
 	_, err = d.Admin.Exec(ctx, `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES
-		('level_a', NULL, 1, '{"tr": "Düzey A"}'), ('subject_a', 'level_a', 1, '{"tr": "Ders A"}')`)
+		('level_a', NULL, 1, '{"tr": "Düzey A", "en": "Düzey A"}'), ('subject_a', 'level_a', 1, '{"tr": "Ders A", "en": "Ders A"}')`)
 	must(t, err)
 
 	c := e.crew(t)

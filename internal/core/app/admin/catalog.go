@@ -81,7 +81,7 @@ const (
 )
 
 // otherLabels are the names of a "Diğer" study tag the panel adds.
-var otherLabels = map[string]string{"tr": "Diğer"}
+var otherLabels = map[string]string{"tr": "Diğer", "en": "Other"}
 
 // ProblemError is a catalog entry that failed a check.
 type ProblemError struct {
@@ -304,8 +304,8 @@ func checkPosition(position int32) error {
 }
 
 func checkLabels(labels map[string]string) error {
-	if err := catalog.CheckLabels(labels); err != nil {
-		return problem("labels", "adlar: Türkçe ad zorunlu, en fazla 5 dil, iki harfli küçük dil kodu, her ad tek satır ve en fazla 60 karakter")
+	if err := catalog.CheckWriteLabels(labels); err != nil {
+		return problem("labels", "adlar: Türkçe ve İngilizce ad zorunlu, en fazla 5 dil, iki harfli küçük dil kodu, her ad tek satır ve en fazla 60 karakter")
 	}
 	return nil
 }
@@ -552,7 +552,7 @@ func checkType(in TypeInput) (*definition.Definition, []byte, error) {
 		return nil, nil, problem("definition", "tanım geçerli bir JSON değil")
 	}
 	raw := b.Bytes()
-	def, err := definition.Parse(raw)
+	def, err := definition.ParseStrict(raw)
 	if err != nil {
 		return nil, nil, problem("definition", err.Error())
 	}

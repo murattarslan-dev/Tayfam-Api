@@ -7,12 +7,13 @@
 <h2>İlgi alanları</h2>
 <p><a href="/katalog/ilgi-alani">Yeni ilgi alanı</a></p>
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad</th><th>Sıra</th><th>Durum</th><th>Varsayılan bileşenler</th></tr></thead>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Sıra</th><th>Durum</th><th>Varsayılan bileşenler</th></tr></thead>
 <tbody>
 {{range $d.Resp.Interests}}
 <tr>
   <td><a href="/katalog/ilgi-alani?anahtar={{.Key}}">{{.Key}}</a></td>
   <td>{{index .Labels "tr"}}</td>
+  <td>{{index .Labels "en"}}</td>
   <td>{{.Position}}</td>
   <td>{{label .Status}}</td>
   <td class="ids">{{range $i, $w := .DefaultWidgets}}{{if $i}}, {{end}}{{$w}}{{end}}</td>
@@ -24,12 +25,13 @@
 <h2>Etkinlik türleri</h2>
 <p><a href="/katalog/tur">Yeni tür</a></p>
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad</th><th>İlgi alanları</th><th>Sürüm</th><th>En düşük istemci</th><th>Durum</th></tr></thead>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>İlgi alanları</th><th>Sürüm</th><th>En düşük istemci</th><th>Durum</th></tr></thead>
 <tbody>
 {{range $d.Resp.EventTypes}}
 <tr>
   <td><a href="/katalog/tur?anahtar={{.Type.Key}}">{{.Type.Key}}</a></td>
   <td>{{index .Type.Labels "tr"}}</td>
+  <td>{{index .Type.Labels "en"}}</td>
   <td class="ids">{{range $i, $k := .Type.InterestKeys}}{{if $i}}, {{end}}{{$k}}{{end}}</td>
   <td>{{.Type.Version}}</td>
   <td>{{.MinClientVersion}}</td>
@@ -43,12 +45,13 @@
 <p><a href="/katalog/rozet">Yeni rozet</a></p>
 {{if $d.Resp.Badges}}
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad</th><th>Kapsam</th><th>Kural</th><th>Durum</th></tr></thead>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Kapsam</th><th>Kural</th><th>Durum</th></tr></thead>
 <tbody>
 {{range $d.Resp.Badges}}
 <tr>
   <td><a href="/katalog/rozet?anahtar={{.Key}}">{{.Key}}</a></td>
   <td>{{index .Labels "tr"}}</td>
+  <td>{{index .Labels "en"}}</td>
   <td>{{label .Scope}}</td>
   <td>{{label .Rule.Kind}}{{if .Rule.Metric}} <span class="ids">{{.Rule.Metric}} ≥ {{.Rule.Value}}</span>{{end}}{{if .Rule.EventType}} <span class="ids">{{.Rule.EventType}}</span>{{end}}</td>
   <td>{{label .Status}}</td>
@@ -66,14 +69,14 @@
 {{if $d.Resp.StudyTags}}
 <ul>
 {{range (index $d.Children "")}}
-  <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
+  <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
   {{with (index $d.Children .Key)}}
   <ul>
   {{range .}}
-    <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
+    <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
     {{with (index $d.Children .Key)}}
     <ul>
-    {{range .}}<li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}</li>{{end}}
+    {{range .}}<li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}</li>{{end}}
     </ul>
     {{end}}
     </li>
@@ -90,12 +93,13 @@
 <h2>Yazboz ön ayarları</h2>
 <p><a href="/katalog/on-ayar">Yeni ön ayar</a></p>
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad</th><th>Sıra</th><th>Durum</th></tr></thead>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Sıra</th><th>Durum</th></tr></thead>
 <tbody>
 {{range $d.Resp.ScorePresets}}
 <tr>
   <td><a href="/katalog/on-ayar?anahtar={{.Key}}">{{.Key}}</a></td>
   <td>{{index .Labels "tr"}}</td>
+  <td>{{index .Labels "en"}}</td>
   <td>{{.Position}}</td>
   <td>{{label .Status}}</td>
 </tr>

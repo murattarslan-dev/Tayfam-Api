@@ -15,17 +15,17 @@ import (
 // Its keys are not the seed's; a test that reads the whole list removes the
 // seed first (clearStudyTags).
 const testStudyTags = `INSERT INTO catalog_study_tags (key, parent_key, position, labels, status) VALUES
-	('level_a', NULL, 1, '{"tr": "Düzey A"}', 'active'),
-	('level_a_other', 'level_a', 99, '{"tr": "Diğer"}', 'active'),
+	('level_a', NULL, 1, '{"tr": "Düzey A", "en": "Düzey A"}', 'active'),
+	('level_a_other', 'level_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active'),
 	('subject_a', 'level_a', 1, '{"tr": "Ders A", "en": "Subject A"}', 'active'),
-	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer"}', 'active'),
-	('topic_a', 'subject_a', 1, '{"tr": "Konu A"}', 'active'),
-	('topic_old', 'subject_a', 2, '{"tr": "Eski konu"}', 'retired'),
-	('subject_old', 'level_a', 2, '{"tr": "Eski ders"}', 'retired'),
-	('topic_b', 'subject_old', 1, '{"tr": "Konu B"}', 'active'),
-	('level_b', NULL, 2, '{"tr": "Düzey B"}', 'retired'),
-	('subject_c', 'level_b', 1, '{"tr": "Ders C"}', 'active'),
-	('subject_c_other', 'subject_c', 99, '{"tr": "Diğer"}', 'active')`
+	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active'),
+	('topic_a', 'subject_a', 1, '{"tr": "Konu A", "en": "Konu A"}', 'active'),
+	('topic_old', 'subject_a', 2, '{"tr": "Eski konu", "en": "Eski konu"}', 'retired'),
+	('subject_old', 'level_a', 2, '{"tr": "Eski ders", "en": "Eski ders"}', 'retired'),
+	('topic_b', 'subject_old', 1, '{"tr": "Konu B", "en": "Konu B"}', 'active'),
+	('level_b', NULL, 2, '{"tr": "Düzey B", "en": "Düzey B"}', 'retired'),
+	('subject_c', 'level_b', 1, '{"tr": "Ders C", "en": "Ders C"}', 'active'),
+	('subject_c_other', 'subject_c', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active')`
 
 // clearStudyTags removes the seed's list (00066), for a test that reads the
 // whole list.
@@ -170,7 +170,7 @@ func TestCheckStudyTags(t *testing.T) {
 func TestTamperedStudyTagsAreNotServed(t *testing.T) {
 	svc, _, admin := setup(t)
 	exec(t, admin, testStudyTags)
-	exec(t, admin, `UPDATE catalog_study_tags SET labels = '{"tr": "Ders\nA"}' WHERE key = 'subject_a'`)
+	exec(t, admin, `UPDATE catalog_study_tags SET labels = '{"tr": "Ders\nA", "en": "Ders\nA"}' WHERE key = 'subject_a'`)
 	if _, _, err := svc.Get(ctx, 0); err == nil {
 		t.Fatal("bozuk etiket sunuldu")
 	}
@@ -196,19 +196,19 @@ func TestStudyTagConstraints(t *testing.T) {
 	_, _, admin := setup(t)
 	exec(t, admin, testStudyTags)
 	for name, sql := range map[string]string{
-		"bozuk anahtar":        `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('Bad Key', 1, '{"tr": "x"}')`,
+		"bozuk anahtar":        `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('Bad Key', 1, '{"tr": "x", "en": "x"}')`,
 		"Türkçe adsız":         `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('level_x', 1, '{"en": "x"}')`,
 		"ad nesne değil":       `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('level_x', 1, '"x"')`,
 		"bilinmeyen durum":     `UPDATE catalog_study_tags SET status = 'deleted' WHERE key = 'topic_a'`,
 		"eksi sıra":            `UPDATE catalog_study_tags SET position = -1 WHERE key = 'topic_a'`,
-		"bilinmeyen üst":       `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'subject_x', 1, '{"tr": "x"}')`,
-		"kendi kendinin üstü":  `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'topic_x', 1, '{"tr": "x"}')`,
-		"dört seviye":          `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'topic_a', 1, '{"tr": "x"}')`,
+		"bilinmeyen üst":       `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'subject_x', 1, '{"tr": "x", "en": "x"}')`,
+		"kendi kendinin üstü":  `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'topic_x', 1, '{"tr": "x", "en": "x"}')`,
+		"dört seviye":          `INSERT INTO catalog_study_tags (key, parent_key, position, labels) VALUES ('topic_x', 'topic_a', 1, '{"tr": "x", "en": "x"}')`,
 		"anahtar değişmez":     `UPDATE catalog_study_tags SET key = 'topic_x' WHERE key = 'topic_a'`,
 		"üst etiket değişmez":  `UPDATE catalog_study_tags SET parent_key = 'subject_old' WHERE key = 'topic_a'`,
 		"düzey ders olamaz":    `UPDATE catalog_study_tags SET parent_key = 'level_b' WHERE key = 'level_a'`,
 		"kullanılan üst silme": `DELETE FROM catalog_study_tags WHERE key = 'subject_a'`,
-		"tekrar eden anahtar":  `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('level_a', 3, '{"tr": "x"}')`,
+		"tekrar eden anahtar":  `INSERT INTO catalog_study_tags (key, position, labels) VALUES ('level_a', 3, '{"tr": "x", "en": "x"}')`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := admin.Exec(ctx, sql); err == nil {
@@ -217,5 +217,5 @@ func TestStudyTagConstraints(t *testing.T) {
 		})
 	}
 	// What may change: names, order and status.
-	exec(t, admin, `UPDATE catalog_study_tags SET labels = '{"tr": "Konu A2"}', position = 5, status = 'retired' WHERE key = 'topic_a'`)
+	exec(t, admin, `UPDATE catalog_study_tags SET labels = '{"tr": "Konu A2", "en": "Konu A2"}', position = 5, status = 'retired' WHERE key = 'topic_a'`)
 }

@@ -161,7 +161,7 @@ func TestEventKeepsItsTypeVersion(t *testing.T) {
 	  {"key": "players", "kind": "integer", "required": true, "min": 2, "max": 64, "labels": {"tr": "Oyuncu"}}
 	]}`
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ('gaming', 3, '{"tr": "Video oyunu"}', 'sports_esports', ARRAY['online'], $1::jsonb)`, v2)
+		VALUES ('gaming', 3, '{"tr": "Video oyunu", "en": "Video oyunu"}', 'sports_esports', ARRAY['online'], $1::jsonb)`, v2)
 	e.exec(t, `UPDATE catalog_event_types SET version = 3, modes = ARRAY['online'], definition = $1::jsonb WHERE key = 'gaming'`, v2)
 
 	// A new event is created with, and checked against, the new version.

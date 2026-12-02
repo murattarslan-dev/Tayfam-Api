@@ -391,7 +391,7 @@ func changes() map[string]url.Values {
 		"/sikayetler/" + reportID + "/karar":             r("karar", "kaldir"),
 		"/tayfalar/" + tayfaID + "/kesfet-onay":          r(),
 		"/tayfalar/" + tayfaID + "/kesfet-ret":           r(),
-		"/katalog/tur": r("islem", "kaydet", "anahtar", "chess", "surum", "1", "adlar", `{"tr": "Satranç"}`, "sira", "10",
+		"/katalog/tur": r("islem", "kaydet", "anahtar", "chess", "surum", "1", "ad_tr", "Satranç", "ad_en", "Chess", "sira", "10",
 			"ikon", "chess", "ilgi_alanlari", "games", "yuz_yuze", "1", "tanim", "{}", "durum", "active"),
 		"/katalog/alan-adi-ekle":                     r("alan_adi", "example.com"),
 		"/katalog/alan-adi-kaldir":                   r("alan_adi", "bit.ly"),

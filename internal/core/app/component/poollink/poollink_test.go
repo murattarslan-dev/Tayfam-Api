@@ -37,10 +37,10 @@ const (
 )
 
 const studyTags = `INSERT INTO catalog_study_tags (key, parent_key, position, labels, status) VALUES
-	('level_a', NULL, 1, '{"tr": "Düzey A"}', 'active'),
-	('level_a_other', 'level_a', 99, '{"tr": "Diğer"}', 'active'),
-	('subject_a', 'level_a', 1, '{"tr": "Ders A"}', 'active'),
-	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer"}', 'active')`
+	('level_a', NULL, 1, '{"tr": "Düzey A", "en": "Düzey A"}', 'active'),
+	('level_a_other', 'level_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active'),
+	('subject_a', 'level_a', 1, '{"tr": "Ders A", "en": "Ders A"}', 'active'),
+	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active')`
 
 type env struct {
 	links  *poollink.Service
@@ -101,7 +101,7 @@ func setup(t *testing.T) *env {
 func (e *env) addType(t *testing.T, key, def string) {
 	t.Helper()
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 }
