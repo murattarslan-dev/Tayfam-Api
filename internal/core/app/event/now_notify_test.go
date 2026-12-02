@@ -21,7 +21,9 @@ func TestNowNotification(t *testing.T) {
 	blocked := e.seed(t, tf, authz.Member)
 	e.exec(t, `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2), ($3, $4)`,
 		blocker.PG(), admin.PG(), admin.PG(), blocked.PG())
-	c := nowClock()
+	// Noon in Istanbul: the minutes below never cross into the next day
+	// (issue #392).
+	c := istanbulClock(t, 12, 0)
 	svc := e.clocked(t, c, nil)
 
 	ev, err := svc.Create(ctx, admin, tf, nowInput())
@@ -77,5 +79,48 @@ func TestNowNotification(t *testing.T) {
 	must(t, err)
 	if n := e.count(t, `SELECT count(*) FROM now_notification_counters WHERE subject_id = $1`, alone.PG()); n != 0 {
 		t.Fatalf("boş tayfa sayacı = %d", n)
+	}
+}
+
+// The tayfa's limit is per Europe/Istanbul day (ADR-0038 §4): a full day
+// ends at Istanbul midnight, and the first now event after it notifies
+// again on a new day's counter, while the old day's stays as it was
+// (issue #392).
+func TestNowNotificationMidnight(t *testing.T) {
+	e := setup(t)
+	tf, admin := e.newTayfa(t)
+	e.seed(t, tf, authz.Member)
+	c := istanbulClock(t, 23, 56)
+	svc := e.clocked(t, c, nil)
+	open := func() {
+		t.Helper()
+		ev, err := svc.Create(ctx, admin, tf, nowInput())
+		must(t, err)
+		c.t = c.t.Add(time.Minute)
+		_, err = svc.Finish(ctx, admin, tf, ev.ID)
+		must(t, err)
+	}
+	notices := func() int {
+		t.Helper()
+		return len(noticesOf(t, e.pool, notify.TypeNowStarted))
+	}
+
+	// 23:56, 23:57, 23:58 notify; 23:59 is the fourth of the day.
+	for range notify.NowPerTayfaDay + 1 {
+		open()
+	}
+	if n := notices(); n != notify.NowPerTayfaDay {
+		t.Fatalf("gece yarısından önce bildirim = %d, beklenen %d", n, notify.NowPerTayfaDay)
+	}
+	// 00:00: a new Istanbul day.
+	open()
+	if n := notices(); n != notify.NowPerTayfaDay+1 {
+		t.Fatalf("gece yarısından sonra bildirim = %d, beklenen %d", n, notify.NowPerTayfaDay+1)
+	}
+	if n := e.count(t, `SELECT count(*) FROM now_notification_counters WHERE scope = 'tayfa' AND subject_id = $1`, tf.PG()); n != 2 {
+		t.Fatalf("gün sayaçları = %d", n)
+	}
+	if n := e.count(t, `SELECT sent FROM now_notification_counters WHERE subject_id = $1 ORDER BY day DESC LIMIT 1`, tf.PG()); n != 1 {
+		t.Fatalf("yeni gün sayacı = %d", n)
 	}
 }
