@@ -57,6 +57,23 @@ type catalogData struct {
 	Resp *corev1.GetCatalogAdminResponse
 	// Children maps a study tag key to its children, levels under "".
 	Children map[string][]*corev1.CatalogStudyTag
+	// Untranslated lists the entries whose English name may be missing, in
+	// page order; Flagged marks them by "<form path>/<key>" for the rows.
+	Untranslated []untranslated
+	Flagged      map[string]bool
+}
+
+// untranslated is a catalog entry with a name whose "en" is empty or the
+// same as its "tr" (ADR-0050 "Kararlar"). 00075 gave an entry added from
+// the panel after the seed, and missing from its dictionary, the Turkish
+// text as "en"; the page marks such entries so the platform owner can find
+// and fix them. It is only a hint: a name that is the same in both
+// languages (Yoga, LGS) is marked too.
+type untranslated struct {
+	Kind  string // the form's label (catalogKinds)
+	Path  string // the form's path segment
+	Key   string
+	Texts []string // the Turkish names, the entry's own first
 }
 
 // catalogPage lists the whole catalog.
@@ -72,9 +89,88 @@ func (h *handlers) catalogPage(w http.ResponseWriter, r *http.Request) {
 	for _, t := range resp.GetStudyTags() {
 		d.Children[t.GetParentKey()] = append(d.Children[t.GetParentKey()], t)
 	}
+	d.Untranslated = untranslatedEntries(resp)
+	d.Flagged = make(map[string]bool, len(d.Untranslated))
+	for _, u := range d.Untranslated {
+		d.Flagged[u.Path+"/"+u.Key] = true
+	}
 	p := h.newPage(w, r, "katalog", "Katalog")
 	p.Data = d
 	h.render(w, r, http.StatusOK, "catalog", p)
+}
+
+// untranslatedEntries finds the entries with a name whose English may be
+// missing: the entry's own labels and, for an event type, every labels
+// map in its definition (fields, components, log fields, options).
+func untranslatedEntries(resp *corev1.GetCatalogAdminResponse) []untranslated {
+	var out []untranslated
+	add := func(path, key string, texts []string) {
+		if len(texts) > 0 {
+			out = append(out, untranslated{Kind: catalogKinds[path], Path: path, Key: key, Texts: texts})
+		}
+	}
+	for _, in := range resp.GetInterests() {
+		add("ilgi-alani", in.GetKey(), sameAsTurkish(nil, in.GetLabels()))
+	}
+	for _, et := range resp.GetEventTypes() {
+		t := et.GetType()
+		add("tur", t.GetKey(), definitionSameAsTurkish(sameAsTurkish(nil, t.GetLabels()), t.GetDefinition()))
+	}
+	for _, b := range resp.GetBadges() {
+		add("rozet", b.GetKey(), sameAsTurkish(nil, b.GetLabels()))
+	}
+	for _, t := range resp.GetStudyTags() {
+		add("ders-konu", t.GetKey(), sameAsTurkish(nil, t.GetLabels()))
+	}
+	for _, p := range resp.GetScorePresets() {
+		add("on-ayar", p.GetKey(), sameAsTurkish(nil, p.GetLabels()))
+	}
+	return out
+}
+
+// sameAsTurkish appends the "tr" text of labels when its "en" is empty or
+// the same, once.
+func sameAsTurkish(texts []string, labels map[string]string) []string {
+	tr := labels["tr"]
+	if tr == "" || (labels["en"] != "" && labels["en"] != tr) || slices.Contains(texts, tr) {
+		return texts
+	}
+	return append(texts, tr)
+}
+
+// definitionSameAsTurkish walks an event type definition and appends the
+// Turkish text of every labels map (an object with a "tr" text) whose
+// "en" is empty or the same. A definition that does not parse adds
+// nothing; core checks definitions, this is only a hint.
+func definitionSameAsTurkish(texts []string, definition string) []string {
+	var v any
+	if json.Unmarshal([]byte(definition), &v) != nil {
+		return texts
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if tr, ok := v["tr"].(string); ok {
+				en, _ := v["en"].(string)
+				texts = sameAsTurkish(texts, map[string]string{"tr": tr, "en": en})
+			}
+			keys := make([]string, 0, len(v))
+			for k := range v {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			for _, k := range keys {
+				walk(v[k])
+			}
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		}
+	}
+	walk(v)
+	return texts
 }
 
 // catalogForm is an entry's form as typed: the values the page shows again.
