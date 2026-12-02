@@ -159,6 +159,11 @@ docs/runbooks/              işletim adımları
   İstisna: etkinlik kataloğundaki tür, ilgi alanı ve alan adları platform
   sahibinin yazdığı içeriktir ve `labels` (dil → metin) olarak döner
   (ADR-0025 §8).
+- **Çift dil.** Ürün Türkçe ve İngilizcedir; **her geliştirme iki dille
+  yapılır** (App ADR-0035). Katalogdaki her `labels` haritasında `tr` ve `en`
+  birlikte bulunur; yeni katalog kaydı ya da migration iki dili birden yazar.
+  Kullanıcıya gidecek yeni bir metin gerekiyorsa (bildirim türü, hata `type`'ı)
+  istemcinin iki ARB dosyasına da eklenmesi için App'te issue açılır.
 
 ## Test beklentileri
 
