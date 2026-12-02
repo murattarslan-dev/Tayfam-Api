@@ -34,6 +34,13 @@ INSERT INTO domain_events (id, type, payload) VALUES
   ('00000000-0000-7000-8000-0000000000e2', 'tayfa.created', '{}');
 INSERT INTO event_consumers (consumer_name, last_event_id) VALUES ('identity.catalog', '00000000-0000-7000-8000-0000000000e1');
 INSERT INTO blocked_domains (domain, created_by) VALUES ('ornek-engel.example', '00000000-0000-7000-8000-0000000000a1');
+INSERT INTO moderation_terms (id, term, match, category) VALUES (gen_random_uuid(), 'ornek terim', 'word', 'other');
+INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, categories) VALUES (gen_random_uuid(), 'tayfa', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000001', ARRAY['other']);
+INSERT INTO behavior_flags (id, target_type, target_id, tayfa_id, signals, reporters)
+VALUES (gen_random_uuid(), 'tayfa', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000001', ARRAY['reports'], 5);
+INSERT INTO legal_holds (id, target_type, target_id, tayfa_id, category, source, expires_at)
+VALUES ('00000000-0000-7000-8000-0000000000c9', 'tayfa', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000001', 'other', 'panel', now() + interval '1 day');
+INSERT INTO legal_hold_notices (id, hold_id, kind, authority, occurred_on) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-0000000000c9', 'report', 'btk', current_date);
 INSERT INTO uploads (id, user_id, purpose, status, r2_key, preview_type, preview_bytes, full_type, full_bytes, client_request_id)
 VALUES (gen_random_uuid(), '00000000-0000-7000-8000-0000000000a1', 'avatar', 'pending', repeat('a', 32), 'image/jpeg', 10, 'image/jpeg', 20, gen_random_uuid());
 SET session_replication_role = origin;
@@ -69,10 +76,10 @@ func TestPilotReset(t *testing.T) {
 		Kept: []string{
 			"catalog_badges", "catalog_event_type_versions", "catalog_event_types", "catalog_interests",
 			"catalog_meta", "catalog_score_presets", "catalog_study_tags",
-			"blocked_domains", "job_runs", "goose_db_version",
+			"blocked_domains", "moderation_terms", "job_runs", "goose_db_version",
 		},
 		Partial:     map[string]int64{"domain_events": 1},
-		Filled:      []string{"tayfas", "memberships", "audit_logs", "user_profiles", "event_consumers"},
+		Filled:      []string{"tayfas", "memberships", "audit_logs", "user_profiles", "event_consumers", "moderation_flags", "behavior_flags", "legal_holds", "legal_hold_notices"},
 		AtThreshold: resetMembers(4, 6),
 		OneMore:     resetMembers(7, 7),
 	})

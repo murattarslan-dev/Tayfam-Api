@@ -50,6 +50,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog/definition"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
@@ -158,11 +159,12 @@ func CleanNickname(s string) (string, bool) {
 	return t, true
 }
 
-// checkTerms is the one place a nickname meets the abuse term check
-// (ADR-0037 §6: "Takma ad kötüye kullanım filtresinden geçer"; ADR-0012).
-// The term list (moderation_terms) and its check are not in core yet; when
-// they come, a nickname is checked here and nowhere else.
-func checkTerms(string) error { return nil }
+// checkTerms runs a nickname (ADR-0037 §6: "Takma ad kötüye kullanım filtresinden
+// geçer") through the term check (ADR-0012, ADR-0047 "Ek:
+// ikinci aşama"). A match never refuses the write.
+func checkTerms(ctx context.Context, sc *component.Scope, target id.ID, text string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Event: sc.Event, Kind: moderation.TargetEventGuest, ID: target}, sc.Now, text)
+}
 
 // writable is what a change needs besides the caller's role: the checks
 // Change makes.
@@ -236,9 +238,6 @@ func (s *Service) Add(ctx context.Context, ref component.Ref, in Input) (Guests,
 	if !ok {
 		return Guests{}, apperr.Validation("nickname")
 	}
-	if err := checkTerms(nickname); err != nil {
-		return Guests{}, err
-	}
 	var out Guests
 	err := s.fw.Change(ctx, ref, Kind, component.ByAction(authz.EventGuestAdd), func(sc *component.Scope) error {
 		if err := guestsOn(sc); err != nil {
@@ -273,6 +272,9 @@ func (s *Service) Add(ctx context.Context, ref component.Ref, in Input) (Guests,
 			CreatedBy: sc.User.PG(), CreatedAt: pgtype.Timestamptz{Time: sc.Now, Valid: true},
 		}); err != nil {
 			return fmt.Errorf("misafir: %w", err)
+		}
+		if err := checkTerms(ctx, sc, g, nickname); err != nil {
+			return err
 		}
 		return done(ctx, sc, AuditAdded, g, &out)
 	})

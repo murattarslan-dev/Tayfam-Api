@@ -21,7 +21,13 @@ import "tayfam/core/v1/tayfa.proto";
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item. Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -175,6 +181,115 @@ service AdminService {
   // Errors: ERROR_REASON_VALIDATION (domain: not on the list), and as
   // BlockDomain.
   rpc UnblockDomain(UnblockDomainRequest) returns (UnblockDomainResponse);
+
+  // Metadata term check (issue #372; ADR-0012, ADR-0047). A tayfa's name
+  // and description and an event's title and description are checked
+  // against the term list when they are written. A match never blocks the
+  // write: it opens a flag (one open flag per tayfa or event; a new match
+  // adds its categories) and, until the panel decides, keeps the event, or
+  // every event of a flagged tayfa, out of Keşfet. The term list is never
+  // written to a log or to the platform audit entry (which names the term
+  // ID only), and a flag keeps no copy of the text.
+
+  // ListModerationTerms returns the whole term list, by category.
+  rpc ListModerationTerms(ListModerationTermsRequest) returns (ListModerationTermsResponse);
+  // AddModerationTerm adds a term. It is stored normalized (Turkish lower
+  // case, letters with marks folded, digits written for letters turned into
+  // them, repeated letters reduced): 2–64 characters of a–z and 0–9,
+  // words separated by one space. It applies to texts written from now on.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "term": not a valid term, or
+  // already on the list with this match; "match"; "category"; the problem
+  // in the ErrorInfo metadata), ERROR_REASON_REASON_REQUIRED,
+  // ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc AddModerationTerm(AddModerationTermRequest) returns (AddModerationTermResponse);
+  // RemoveModerationTerm removes a term. Open flags stay open.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "term_id": not on the list), and
+  // as AddModerationTerm.
+  rpc RemoveModerationTerm(RemoveModerationTermRequest) returns (RemoveModerationTermResponse);
+  // ListModerationFlags lists the open flags, oldest first, at most 200,
+  // with the target's current text, the categories that matched and the
+  // terms that match the current text now (none when the text changed since).
+  // A flag of a target that no longer exists (purged) is listed with
+  // target_deleted and no texts, so it can be closed.
+  rpc ListModerationFlags(ListModerationFlagsRequest) returns (ListModerationFlagsResponse);
+  // DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
+  // ACTIONED (the administrator acted, for example suspended the tayfa).
+  // Either way the target shows in Keşfet again if the listing rules hold
+  // (only a tayfa's or an event's flag hides anything from Keşfet). The
+  // platform audit entry names the flag's tayfa; for a garage vehicle, its
+  // owner (user); for a purged garage vehicle, no target.
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
+  // "decision"), ERROR_REASON_REASON_REQUIRED,
+  // ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc DecideModerationFlag(DecideModerationFlagRequest) returns (DecideModerationFlagResponse);
+
+  // Behavior signals (T-15; ADR-0012, ADR-0048). A daily job counts, without
+  // reading content, reports, joins with new accounts, departures and admin
+  // blocks of tayfas, reports about users, and (from chat) the days a user
+  // reached the daily message request limit. A count over its configured
+  // threshold opens a flag (one open flag per tayfa or user; a new signal
+  // joins it). An open tayfa flag keeps the tayfa's events out of Keşfet
+  // until it is decided; a user flag hides nothing. Nothing is blocked.
+
+  // ListBehaviorFlags lists the open behavior flags, oldest first, at most
+  // 200, with the signals and the highest counts seen.
+  rpc ListBehaviorFlags(ListBehaviorFlagsRequest) returns (ListBehaviorFlagsResponse);
+  // DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+  // What happened before the decision is not counted again for the target.
+  // The platform audit entry names the tayfa or the user.
+  //
+  // Errors: as DecideModerationFlag.
+  rpc DecideBehaviorFlag(DecideBehaviorFlagRequest) returns (DecideBehaviorFlagResponse);
+  // Legal hold (issue #378; ADR-0012 "Delil dondurma", ADR-0049). A hold
+  // keeps a tayfa, a piece of content or a report from being deleted for
+  // good while it is active: the 30-day purge, the hard deletions of an
+  // account deletion, the file deletion queue and the one-year report
+  // retention skip it. It does not hide anything; content is hidden with
+  // DecideReport. A child safety or violence report places one on its
+  // target when it is filed (source REPORT). A hold keeps no person and no
+  // text; who placed it and why are in the platform audit entry, which
+  // names the hold's report (or its tayfa). A hold ends on its own at
+  // expire_time and is deleted a year after it ended, with its notices.
+
+  // ListLegalHolds lists the active holds (the soonest to expire first),
+  // then the ended ones (the latest first); at most 200, with their notices.
+  rpc ListLegalHolds(ListLegalHoldsRequest) returns (ListLegalHoldsResponse);
+  // PlaceLegalHold holds a report's target (report_id; the reported
+  // content while core still has its row, the tayfa for a report about a
+  // tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+  // days days (0: the configured default; 1–3650). If the target is
+  // already held, nothing changes and that hold is returned (created
+  // false).
+  //
+  // Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+  // exactly one, or no such record; "category"; "days"),
+  // ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+  rpc PlaceLegalHold(PlaceLegalHoldRequest) returns (PlaceLegalHoldResponse);
+  // ExtendLegalHold sets an active hold's end to days days from now
+  // (1–3650; it may also shorten it).
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+  // "days"), and as PlaceLegalHold.
+  rpc ExtendLegalHold(ExtendLegalHoldRequest) returns (ExtendLegalHoldResponse);
+  // ReleaseLegalHold ends an active hold. What it kept is deleted by the
+  // next purge if it was deleted.
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+  // as PlaceLegalHold.
+  rpc ReleaseLegalHold(ReleaseLegalHoldRequest) returns (ReleaseLegalHoldResponse);
+  // AddLegalHoldNotice records a report to an authority, an authority's
+  // written request or a delivery of the requested data, on a hold
+  // (active or ended). The platform audit entry
+  // (legal_hold.authority_report) records who and why; the kind, the
+  // authority, the date and the reference are kept on the notice.
+  //
+  // Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+  // "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+  // "reference": at most 100 characters, one line), and as PlaceLegalHold.
+  rpc AddLegalHoldNotice(AddLegalHoldNoticeRequest) returns (AddLegalHoldNoticeResponse);
 }
 
 message AdminTayfaSummary {
@@ -688,3 +803,345 @@ message UnblockDomainRequest {
 }
 
 message UnblockDomainResponse {}
+
+// How a term matches (moderation_terms.match).
+enum ModerationMatch {
+  MODERATION_MATCH_UNSPECIFIED = 0;
+  // A whole word, or for a term of several words the same words in a row.
+  MODERATION_MATCH_WORD = 1;
+  // Anywhere, also inside a word and across spacing and punctuation.
+  MODERATION_MATCH_CONTAINS = 2;
+}
+
+enum ModerationCategory {
+  MODERATION_CATEGORY_UNSPECIFIED = 0;
+  MODERATION_CATEGORY_GAMBLING = 1;
+  MODERATION_CATEGORY_DRUGS = 2;
+  MODERATION_CATEGORY_SEXUAL = 3;
+  MODERATION_CATEGORY_WEAPONS = 4;
+  MODERATION_CATEGORY_OTHER = 5;
+}
+
+// What a flag is about (ADR-0047; the second stage's kinds from TAYFA and
+// EVENT on).
+enum ModerationTargetType {
+  MODERATION_TARGET_TYPE_UNSPECIFIED = 0;
+  // The tayfa's name and description.
+  MODERATION_TARGET_TYPE_TAYFA = 1;
+  // An event's title and description.
+  MODERATION_TARGET_TYPE_EVENT = 2;
+  // A question of Soru-Cevap or of the question pool.
+  MODERATION_TARGET_TYPE_QUESTION = 3;
+  // An answer of Soru-Cevap or of the question pool.
+  MODERATION_TARGET_TYPE_ANSWER = 4;
+  MODERATION_TARGET_TYPE_LIBRARY_ITEM = 5;
+  MODERATION_TARGET_TYPE_MATERIAL = 6;
+  // A garage vehicle: a person's, not a tayfa's (tayfa_id empty, user_id
+  // its owner).
+  MODERATION_TARGET_TYPE_GARAGE_VEHICLE = 7;
+  // A guest player's nickname in an event.
+  MODERATION_TARGET_TYPE_EVENT_GUEST = 8;
+  // A free option of an event's vote.
+  MODERATION_TARGET_TYPE_EVENT_VOTE_OPTION = 9;
+  // A question asked in an event.
+  MODERATION_TARGET_TYPE_EVENT_QUESTION = 10;
+  MODERATION_TARGET_TYPE_DAILY_ITEM = 11;
+  // The home page countdown's title; its target_id is the tayfa's.
+  MODERATION_TARGET_TYPE_HOME_COUNTDOWN = 12;
+}
+
+// One field of a flagged target's current text.
+message ModerationText {
+  // The field: name, description, title, body, note, url, make, model,
+  // color, nickname, label, attribution.
+  string field = 1;
+  string text = 2;
+}
+
+enum ModerationDecision {
+  MODERATION_DECISION_UNSPECIFIED = 0;
+  MODERATION_DECISION_CLEARED = 1;
+  MODERATION_DECISION_ACTIONED = 2;
+}
+
+message ModerationTerm {
+  string term_id = 1;
+  // The normalized term.
+  string term = 2;
+  ModerationMatch match = 3;
+  ModerationCategory category = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+message ListModerationTermsRequest {}
+
+message ListModerationTermsResponse {
+  repeated ModerationTerm terms = 1;
+}
+
+message AddModerationTermRequest {
+  string term = 1;
+  ModerationMatch match = 2;
+  ModerationCategory category = 3;
+  string reason = 4;
+}
+
+message AddModerationTermResponse {}
+
+message RemoveModerationTermRequest {
+  string term_id = 1;
+  string reason = 2;
+}
+
+message RemoveModerationTermResponse {}
+
+message ModerationFlag {
+  string flag_id = 1;
+  // Empty only for a garage vehicle (a person's, not a tayfa's).
+  string tayfa_id = 2;
+  // Set for an event's flag and for an event's item (guest, vote option,
+  // event question).
+  string event_id = 3;
+  repeated ModerationCategory categories = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // The last time a match was added.
+  google.protobuf.Timestamp update_time = 6;
+  // The flag's tayfa, when it has one.
+  string tayfa_name = 7;
+  string tayfa_description = 8;
+  bool tayfa_deleted = 9;
+  bool tayfa_suspended = 10;
+  // Set when the flag has an event.
+  string event_title = 11;
+  string event_description = 12;
+  bool event_deleted = 13;
+  // The terms (normalized) that match the current text.
+  repeated string matched_terms = 14;
+  ModerationTargetType target_type = 15;
+  // The target's ID: the tayfa's, the event's or the item's (for
+  // HOME_COUNTDOWN the tayfa's).
+  string target_id = 16;
+  // The target's current text, field by field (empty fields left out). Set
+  // for every type, TAYFA and EVENT too.
+  repeated ModerationText texts = 17;
+  // The target is deleted, withdrawn or gone (for TAYFA and EVENT also in
+  // tayfa_deleted and event_deleted).
+  bool target_deleted = 18;
+  // Set only for a garage vehicle: its owner.
+  string user_id = 19;
+}
+
+message ListModerationFlagsRequest {}
+
+message ListModerationFlagsResponse {
+  repeated ModerationFlag flags = 1;
+}
+
+message DecideModerationFlagRequest {
+  string flag_id = 1;
+  ModerationDecision decision = 2;
+  string reason = 3;
+}
+
+message DecideModerationFlagResponse {}
+
+enum BehaviorSignal {
+  BEHAVIOR_SIGNAL_UNSPECIFIED = 0;
+  // Many reports from different people in a short time (tayfa or user).
+  BEHAVIOR_SIGNAL_REPORTS = 1;
+  // Fast growth mostly with new accounts (tayfa).
+  BEHAVIOR_SIGNAL_GROWTH = 2;
+  // Mass leaving, or members blocking an admin (tayfa).
+  BEHAVIOR_SIGNAL_DEPARTURES = 3;
+  // Reaching the daily message request limit repeatedly (user).
+  BEHAVIOR_SIGNAL_DM_REQUESTS = 4;
+}
+
+message BehaviorFlag {
+  string flag_id = 1;
+  // Exactly one of tayfa_id and user_id is set.
+  string tayfa_id = 2;
+  string user_id = 3;
+  repeated BehaviorSignal signals = 4;
+  // The highest counts seen while the flag was open; 0 for a signal that
+  // is not among signals.
+  int32 reporters = 5;
+  int32 joins = 6;
+  int32 new_account_joins = 7;
+  int32 departures = 8;
+  int32 admin_blockers = 9;
+  int32 dm_limit_days = 10;
+  google.protobuf.Timestamp create_time = 11;
+  // The last time a signal was added.
+  google.protobuf.Timestamp update_time = 12;
+  // Set only for a tayfa's flag.
+  string tayfa_name = 13;
+  int32 active_members = 14;
+  bool tayfa_deleted = 15;
+  bool tayfa_suspended = 16;
+  // A user's display name; empty when unknown or the account was deleted.
+  string user_display_name = 17;
+}
+
+message ListBehaviorFlagsRequest {}
+
+message ListBehaviorFlagsResponse {
+  repeated BehaviorFlag flags = 1;
+}
+
+message DecideBehaviorFlagRequest {
+  string flag_id = 1;
+  ModerationDecision decision = 2;
+  string reason = 3;
+}
+
+message DecideBehaviorFlagResponse {}
+
+// What a legal hold keeps (legal_holds.target_type): a tayfa, a report, or
+// one of the report target types core keeps a row for.
+enum LegalHoldTarget {
+  LEGAL_HOLD_TARGET_UNSPECIFIED = 0;
+  LEGAL_HOLD_TARGET_TAYFA = 1;
+  LEGAL_HOLD_TARGET_REPORT = 2;
+  LEGAL_HOLD_TARGET_ANNOUNCEMENT = 3;
+  LEGAL_HOLD_TARGET_EVENT = 4;
+  LEGAL_HOLD_TARGET_QUESTION = 5;
+  LEGAL_HOLD_TARGET_ANSWER = 6;
+  LEGAL_HOLD_TARGET_POLL = 7;
+  LEGAL_HOLD_TARGET_LOG_ENTRY = 8;
+  LEGAL_HOLD_TARGET_EVENT_PHOTO = 9;
+  LEGAL_HOLD_TARGET_EVENT_QUESTION = 10;
+  LEGAL_HOLD_TARGET_DAILY_ITEM = 11;
+  LEGAL_HOLD_TARGET_LIBRARY_ITEM = 12;
+  LEGAL_HOLD_TARGET_MATERIAL = 13;
+  LEGAL_HOLD_TARGET_GARAGE_VEHICLE = 14;
+}
+
+enum LegalHoldCategory {
+  LEGAL_HOLD_CATEGORY_UNSPECIFIED = 0;
+  LEGAL_HOLD_CATEGORY_CHILD_SAFETY = 1;
+  // A real threat of violence.
+  LEGAL_HOLD_CATEGORY_VIOLENCE = 2;
+  // A clear suspicion of a crime (drug trade, procuring, organized
+  // gambling).
+  LEGAL_HOLD_CATEGORY_CRIME = 3;
+  // An authority's request.
+  LEGAL_HOLD_CATEGORY_AUTHORITY_REQUEST = 4;
+  LEGAL_HOLD_CATEGORY_OTHER = 5;
+}
+
+enum LegalHoldSource {
+  LEGAL_HOLD_SOURCE_UNSPECIFIED = 0;
+  // Placed when a child safety or violence report was filed.
+  LEGAL_HOLD_SOURCE_REPORT = 1;
+  LEGAL_HOLD_SOURCE_PANEL = 2;
+}
+
+enum LegalHoldEnd {
+  LEGAL_HOLD_END_UNSPECIFIED = 0;
+  LEGAL_HOLD_END_RELEASED = 1;
+  LEGAL_HOLD_END_EXPIRED = 2;
+}
+
+enum LegalNoticeKind {
+  LEGAL_NOTICE_KIND_UNSPECIFIED = 0;
+  // The platform reported to the authority.
+  LEGAL_NOTICE_KIND_REPORT = 1;
+  // The authority's written request came in.
+  LEGAL_NOTICE_KIND_REQUEST = 2;
+  // The requested data was handed over.
+  LEGAL_NOTICE_KIND_DELIVERY = 3;
+}
+
+enum LegalAuthority {
+  LEGAL_AUTHORITY_UNSPECIFIED = 0;
+  // 112 (immediate danger to life).
+  LEGAL_AUTHORITY_EMERGENCY = 1;
+  // BTK İhbar Web / Alo 141.
+  LEGAL_AUTHORITY_BTK = 2;
+  // Cumhuriyet Başsavcılığı.
+  LEGAL_AUTHORITY_PROSECUTOR = 3;
+  LEGAL_AUTHORITY_POLICE = 4;
+  LEGAL_AUTHORITY_GENDARMERIE = 5;
+  LEGAL_AUTHORITY_COURT = 6;
+  LEGAL_AUTHORITY_OTHER = 7;
+}
+
+message LegalHoldNotice {
+  string notice_id = 1;
+  LegalNoticeKind kind = 2;
+  LegalAuthority authority = 3;
+  // YYYY-MM-DD.
+  string occurred_on = 4;
+  // Application, report or file number; may be empty.
+  string reference = 5;
+  google.protobuf.Timestamp create_time = 6;
+}
+
+message LegalHold {
+  string hold_id = 1;
+  LegalHoldTarget target_type = 2;
+  string target_id = 3;
+  // Empty when the target has no tayfa or the tayfa is gone.
+  string tayfa_id = 4;
+  string tayfa_name = 5;
+  // Empty when the hold has no report.
+  string report_id = 6;
+  LegalHoldCategory category = 7;
+  LegalHoldSource source = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp expire_time = 10;
+  // Set once ended.
+  google.protobuf.Timestamp end_time = 11;
+  LegalHoldEnd end = 12;
+  repeated LegalHoldNotice notices = 13;
+}
+
+message ListLegalHoldsRequest {}
+
+message ListLegalHoldsResponse {
+  repeated LegalHold holds = 1;
+}
+
+message PlaceLegalHoldRequest {
+  // Exactly one of report_id and tayfa_id.
+  string report_id = 1;
+  string tayfa_id = 2;
+  LegalHoldCategory category = 3;
+  // 0: the configured default.
+  int32 days = 4;
+  string reason = 5;
+}
+
+message PlaceLegalHoldResponse {
+  string hold_id = 1;
+  // False: the target was already held; hold_id is that hold.
+  bool created = 2;
+}
+
+message ExtendLegalHoldRequest {
+  string hold_id = 1;
+  int32 days = 2;
+  string reason = 3;
+}
+
+message ExtendLegalHoldResponse {}
+
+message ReleaseLegalHoldRequest {
+  string hold_id = 1;
+  string reason = 2;
+}
+
+message ReleaseLegalHoldResponse {}
+
+message AddLegalHoldNoticeRequest {
+  string hold_id = 1;
+  LegalNoticeKind kind = 2;
+  LegalAuthority authority = 3;
+  // YYYY-MM-DD.
+  string occurred_on = 4;
+  string reference = 5;
+  string reason = 6;
+}
+
+message AddLegalHoldNoticeResponse {}

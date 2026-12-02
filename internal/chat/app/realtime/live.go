@@ -279,11 +279,9 @@ func (l *Live) cut(s sub, reason string) {
 		l.cutWatch(s, reason)
 		return
 	}
-	if l.cfg.Hub.unsubscribe(s.m, s.tayfa, s.channel) {
-		s.m.conn.Deliver(Event{Type: EventUnsubscribed, Data: SubscriptionData{
-			TayfaID: s.tayfa.String(), ChannelID: s.channel.String(), Reason: reason,
-		}})
-	}
+	l.cfg.Hub.cutSub(s.m, s.tayfa, s.channel, Event{Type: EventUnsubscribed, Data: SubscriptionData{
+		TayfaID: s.tayfa.String(), ChannelID: s.channel.String(), Reason: reason,
+	}})
 }
 
 // check asks core again, with the connection's own token, whether the

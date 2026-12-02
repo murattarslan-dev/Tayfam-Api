@@ -15,6 +15,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog/definition"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
@@ -112,10 +113,13 @@ func answerPool(tayfa, answer id.ID) poolOf {
 	}
 }
 
-// checkTerms is the one place pool text meets the abuse term check
-// (ADR-0012). The term list and its check are not in core yet; when they
-// come, the question and answer texts are checked here and nowhere else.
-func checkTerms(...string) error { return nil }
+// checkTerms runs a question's or an answer's texts written now through
+// the term check (ADR-0012, ADR-0047 "Ek: ikinci aşama"), in Soru-Cevap and
+// in the question pool. kind is moderation.TargetQuestion or
+// moderation.TargetAnswer. A match never refuses the write.
+func checkTerms(ctx context.Context, w writer, tayfa id.ID, kind string, target id.ID, texts ...string) error {
+	return moderation.Check(ctx, w.q, moderation.Target{Tayfa: tayfa, Kind: kind, ID: target}, w.now, texts...)
+}
 
 // cleanPhotos parses photo upload IDs: at most MaxPhotos, UUIDs, no
 // repeats; the order is kept.

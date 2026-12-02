@@ -1,4 +1,7 @@
--- Hesap silme (identity'nin user.deleted olayı, ADR-0009). Hepsi
+-- Hesap silme (identity'nin user.deleted olayı, ADR-0009). Kişiyle birlikte
+-- kalıcı silinen içerikten açık yasal bekletmedeki (ya da tayfası
+-- dondurulmuş) satırlar kalır (legal_hold_blocks, ADR-0049): yazar hesabını
+-- silerek delili yok edemez. Hepsi
 -- SetSystemJob('account_deletion') sonrası aynı transaction'da çalışır;
 -- memberships ve audit_logs trigger'ları yalnızca bu sistem işine izin
 -- verilen değişiklikleri kabul eder.
@@ -135,7 +138,7 @@ DELETE FROM event_roll_call_checkins WHERE user_id = @user_id;
 -- Günlük kayıtları (av kayıtları dahil) konum içerebilir; kişiyle birlikte
 -- silinir, fotoğrafları silme kuyruğuna girer (issue #243).
 -- name: DeleteUserLogEntries :exec
-DELETE FROM event_log_entries WHERE user_id = @user_id;
+DELETE FROM event_log_entries WHERE user_id = @user_id AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id));
 
 -- name: ClearLogEntryDeleter :exec
 UPDATE event_log_entries SET deleted_by = NULL WHERE deleted_by = @user_id;
@@ -190,7 +193,7 @@ UPDATE event_celebrations SET announced_by = NULL WHERE announced_by = @user_id;
 -- da sildiği başkasının sorusu kalır, işaretleyen ve silen boşalır (issue
 -- #256; ADR-0025 §11).
 -- name: DeleteUserEventQuestions :exec
-DELETE FROM event_questions WHERE author_id = @user_id;
+DELETE FROM event_questions WHERE author_id = @user_id AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id));
 
 -- name: DeleteUserEventQuestionVotes :exec
 DELETE FROM event_question_votes WHERE user_id = @user_id;
@@ -271,7 +274,7 @@ UPDATE blocked_domains SET created_by = NULL WHERE created_by = @user_id;
 -- etkinlik kayıtlarındaki garaj bağı boşalır); başkasının aracını kaldıran
 -- olarak kişi boşalır.
 -- name: DeleteUserGarageVehicles :exec
-DELETE FROM garage_vehicles WHERE owner_id = @user_id;
+DELETE FROM garage_vehicles WHERE owner_id = @user_id AND NOT legal_hold_blocks(id, NULL);
 
 -- name: ClearGarageVehicleDeleter :exec
 UPDATE garage_vehicles SET deleted_by = NULL WHERE deleted_by = @user_id;
@@ -282,7 +285,7 @@ DELETE FROM garage_tayfa_visibility WHERE user_id = @user_id;
 -- Albüm fotoğrafları kişiseldir; kişiyle birlikte silinir, dosyaları
 -- silme kuyruğuna girer (issue #206).
 -- name: DeleteUserEventPhotos :exec
-DELETE FROM event_photos WHERE uploader_id = @user_id;
+DELETE FROM event_photos WHERE uploader_id = @user_id AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id));
 
 -- name: ClearEventPhotoDeleter :exec
 UPDATE event_photos SET deleted_by = NULL WHERE deleted_by = @user_id;

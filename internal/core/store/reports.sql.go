@@ -15,7 +15,10 @@ const clearReportUserFields = `-- name: ClearReportUserFields :exec
 
 UPDATE reports
 SET reporter_id         = NULLIF(reporter_id, $1),
-    subject_user_id     = NULLIF(subject_user_id, $1),
+    -- Yasal bekletmedeki şikâyette hakkında şikâyet edilen kişi kalır
+    -- (ADR-0049): delil kime ait olduğuyla birlikte saklanır.
+    subject_user_id     = CASE WHEN legal_hold_blocks(id, tayfa_id) THEN subject_user_id
+                               ELSE NULLIF(subject_user_id, $1) END,
     handled_by          = NULLIF(handled_by, $1),
     platform_handled_by = NULLIF(platform_handled_by, $1)
 WHERE reporter_id = $1 OR subject_user_id = $1
@@ -161,6 +164,7 @@ WHERE id IN (
     SELECT r.id FROM reports r
     WHERE r.status = 'resolved' AND r.handled_at <= $1
       AND (r.platform_status IS NULL OR r.platform_status <> 'open')
+      AND NOT legal_hold_blocks(r.id, r.tayfa_id)
     ORDER BY r.handled_at, r.id
     LIMIT $2
     FOR UPDATE SKIP LOCKED
@@ -174,7 +178,8 @@ type DeleteExpiredReportsParams struct {
 	N             int32
 }
 
-// Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan kalır.
+// Çözülmüş şikâyetler 1 yıl sonra silinir; platformda açık olan ve yasal
+// bekletmedeki (ADR-0049) kalır.
 func (q *Queries) DeleteExpiredReports(ctx context.Context, arg DeleteExpiredReportsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredReports, arg.HandledBefore, arg.N)
 	if err != nil {

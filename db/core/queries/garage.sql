@@ -32,7 +32,8 @@ VALUES (@id, @owner_id, @make, sqlc.narg(model), sqlc.narg(model_year), sqlc.nar
 
 -- Sahibinin değiştireceği araç, kilitli.
 -- name: GetOwnGarageVehicleForUpdate :one
-SELECT g.id, g.photo1_upload_id, g.photo2_upload_id, g.photo3_upload_id
+SELECT g.id, g.photo1_upload_id, g.photo2_upload_id, g.photo3_upload_id,
+       g.make, g.model, g.color, g.note
 FROM garage_vehicles g
 WHERE g.owner_id = @owner_id AND g.id = @id AND g.deleted_at IS NULL
 FOR UPDATE;

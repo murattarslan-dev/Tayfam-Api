@@ -23,6 +23,7 @@ func templateFuncs() template.FuncMap {
 		"action":     actionLabel,
 		"targetType": targetTypeLabel,
 		"job":        jobLabel,
+		"textField":  textFieldLabel,
 		"htmx":       func() string { return HTMXPath },
 		"activeMember": func(m *corev1.AdminMember) bool {
 			return m.GetStatus() == corev1.MembershipStatus_MEMBERSHIP_STATUS_ACTIVE
@@ -108,6 +109,17 @@ func label(v any) string {
 		case corev1.MembershipStatus_MEMBERSHIP_STATUS_BANNED:
 			return "Tayfadan yasaklı"
 		}
+	case corev1.BehaviorSignal:
+		switch x {
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_REPORTS:
+			return "Çoklu şikâyet"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_GROWTH:
+			return "Yeni hesaplarla hızlı büyüme"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DEPARTURES:
+			return "Toplu çıkış / yönetici engeli"
+		case corev1.BehaviorSignal_BEHAVIOR_SIGNAL_DM_REQUESTS:
+			return "Yabancılara toplu mesaj isteği"
+		}
 	case corev1.ReportTargetType:
 		return targetLabel(x)
 	case corev1.ReportReason:
@@ -157,8 +169,176 @@ func label(v any) string {
 		case identityv1.SanctionType_SANCTION_TYPE_BAN:
 			return "Banlı"
 		}
+	case corev1.ModerationMatch:
+		switch x {
+		case corev1.ModerationMatch_MODERATION_MATCH_WORD:
+			return "Tam kelime"
+		case corev1.ModerationMatch_MODERATION_MATCH_CONTAINS:
+			return "İçinde geçen"
+		}
+	case corev1.ModerationCategory:
+		switch x {
+		case corev1.ModerationCategory_MODERATION_CATEGORY_GAMBLING:
+			return "Kumar/bahis"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_DRUGS:
+			return "Uyuşturucu"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_SEXUAL:
+			return "Cinsel amaçlı buluşma/fuhuş"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_WEAPONS:
+			return "Silah"
+		case corev1.ModerationCategory_MODERATION_CATEGORY_OTHER:
+			return "Diğer"
+		}
+	case corev1.ModerationTargetType:
+		switch x {
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAYFA:
+			return "Tayfa"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT:
+			return "Etkinlik"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_QUESTION:
+			return "Soru"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_ANSWER:
+			return "Cevap"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_LIBRARY_ITEM:
+			return "Kütüphane kalemi"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_MATERIAL:
+			return "Materyal"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_GARAGE_VEHICLE:
+			return "Garaj aracı"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_GUEST:
+			return "Misafir takma adı"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_VOTE_OPTION:
+			return "Oylama seçeneği"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_QUESTION:
+			return "Etkinlik sorusu"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_DAILY_ITEM:
+			return "Günlük"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN:
+			return "Ana sayfa geri sayımı"
+		}
+	case corev1.LegalHoldTarget:
+		return legalHoldTargetLabel(x)
+	case corev1.LegalHoldCategory:
+		switch x {
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_CHILD_SAFETY:
+			return "Çocuk/genç güvenliği"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_VIOLENCE:
+			return "Gerçek şiddet tehdidi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_CRIME:
+			return "Açık suç şüphesi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_AUTHORITY_REQUEST:
+			return "Yetkili makam talebi"
+		case corev1.LegalHoldCategory_LEGAL_HOLD_CATEGORY_OTHER:
+			return "Diğer"
+		}
+	case corev1.LegalHoldSource:
+		switch x {
+		case corev1.LegalHoldSource_LEGAL_HOLD_SOURCE_REPORT:
+			return "Şikâyetle kendiliğinden"
+		case corev1.LegalHoldSource_LEGAL_HOLD_SOURCE_PANEL:
+			return "Panelden"
+		}
+	case corev1.LegalHoldEnd:
+		switch x {
+		case corev1.LegalHoldEnd_LEGAL_HOLD_END_RELEASED:
+			return "Kaldırıldı"
+		case corev1.LegalHoldEnd_LEGAL_HOLD_END_EXPIRED:
+			return "Süresi doldu"
+		}
+	case corev1.LegalNoticeKind:
+		switch x {
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_REPORT:
+			return "Bildirim yapıldı"
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_REQUEST:
+			return "Resmi talep geldi"
+		case corev1.LegalNoticeKind_LEGAL_NOTICE_KIND_DELIVERY:
+			return "Veri teslim edildi"
+		}
+	case corev1.LegalAuthority:
+		switch x {
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_EMERGENCY:
+			return "112"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_BTK:
+			return "BTK (İhbar Web / Alo 141)"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_PROSECUTOR:
+			return "Cumhuriyet Başsavcılığı"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_POLICE:
+			return "Emniyet"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_GENDARMERIE:
+			return "Jandarma"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_COURT:
+			return "Mahkeme"
+		case corev1.LegalAuthority_LEGAL_AUTHORITY_OTHER:
+			return "Diğer kurum"
+		}
 	}
 	return "—"
+}
+
+func legalHoldTargetLabel(t corev1.LegalHoldTarget) string {
+	switch t {
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_TAYFA:
+		return "Tayfa (tamamı)"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_REPORT:
+		return "Şikâyet kaydı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_ANNOUNCEMENT:
+		return "Duyuru"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT:
+		return "Etkinlik"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_QUESTION:
+		return "Soru"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_ANSWER:
+		return "Cevap"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_POLL:
+		return "Anket"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_LOG_ENTRY:
+		return "Günlük kaydı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT_PHOTO:
+		return "Albüm fotoğrafı"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_EVENT_QUESTION:
+		return "Etkinlik sorusu"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_DAILY_ITEM:
+		return "Günün içeriği"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_LIBRARY_ITEM:
+		return "Kütüphane kalemi"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_MATERIAL:
+		return "Materyal"
+	case corev1.LegalHoldTarget_LEGAL_HOLD_TARGET_GARAGE_VEHICLE:
+		return "Garaj aracı"
+	}
+	return "—"
+}
+
+// textFieldLabel is the Turkish name of a flagged text's field
+// (ModerationText.field).
+func textFieldLabel(field string) string {
+	switch field {
+	case "name":
+		return "Ad"
+	case "description":
+		return "Açıklama"
+	case "title":
+		return "Başlık"
+	case "body":
+		return "Metin"
+	case "note":
+		return "Not"
+	case "url":
+		return "Bağlantı"
+	case "make":
+		return "Marka"
+	case "model":
+		return "Model"
+	case "color":
+		return "Renk"
+	case "nickname":
+		return "Takma ad"
+	case "label":
+		return "Seçenek"
+	case "attribution":
+		return "Kaynak"
+	}
+	return field
 }
 
 func targetLabel(t corev1.ReportTargetType) string {

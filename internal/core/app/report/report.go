@@ -46,8 +46,12 @@
 //
 // Resolutions link to an action taken with the content's or the
 // membership's own methods, which apply their own rules (hierarchy,
-// restore window, legal hold later): the service only checks that the
-// action happened (content no longer visible; member muted or banned).
+// restore window): the service only checks that the action happened
+// (content no longer visible; member muted or banned).
+//
+// Legal hold (ADR-0012, ADR-0049): a child safety or violence report puts
+// a hold on its target in the same transaction (autoHold), so neither the
+// author's deletion nor the 30-day purge can destroy the evidence.
 package report
 
 import (
@@ -67,6 +71,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/access"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/legalhold"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
@@ -277,7 +282,10 @@ type Config struct {
 	// content_removed, are apperr.ErrUnavailable.
 	ChannelMessages ChannelMessages
 	ChannelStatus   ChannelMessageStatus
-	Now             func() time.Time
+	// LegalHoldDays is how long the hold placed with a child safety or
+	// violence report lasts (ADR-0049); zero means legalhold.DefaultDays.
+	LegalHoldDays int
+	Now           func() time.Time
 }
 
 // Service implements ReportService's business logic.
@@ -294,7 +302,32 @@ func New(cfg Config) (*Service, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.LegalHoldDays == 0 {
+		cfg.LegalHoldDays = legalhold.DefaultDays
+	}
+	if !legalhold.ValidDays(cfg.LegalHoldDays) {
+		return nil, errors.New("report: geçersiz yasal bekletme süresi")
+	}
 	return &Service{cfg: cfg, q: store.New(cfg.Pool)}, nil
+}
+
+// autoHold places a legal hold on the report's target when the reason
+// asks for one at once (ADR-0012 "Delil dondurma", ADR-0049: child safety
+// and violence). It writes no audit record and no event: the hold names
+// nobody, and the report.created event already says what was reported.
+func (s *Service) autoHold(ctx context.Context, q *store.Queries, report id.ID, reason string, now time.Time) error {
+	category, ok := legalhold.AutoCategory(reason)
+	if !ok {
+		return nil
+	}
+	h, err := legalhold.ForReport(ctx, q, report)
+	if err != nil {
+		return err
+	}
+	if _, _, err := legalhold.Place(ctx, q, h, category, legalhold.SourceReport, now, s.cfg.LegalHoldDays); err != nil {
+		return err
+	}
+	return nil
 }
 
 // now is UTC with the database's microsecond precision.
@@ -471,6 +504,9 @@ func (s *Service) Create(ctx context.Context, user, tayfa id.ID, in CreateInput)
 		// No actor and no audit record: the tayfa's admins read the audit
 		// log, and nothing they read may name the reporter.
 		rep := id.ID(rid.Bytes)
+		if err := s.autoHold(ctx, q, rep, p.Reason, now); err != nil {
+			return err
+		}
 		subjectRef := txn.Target{Type: subjectType, ID: rep}
 		if err := txn.Event(ctx, q, EventCreated, tayfa, id.ID{}, subjectRef, map[string]any{
 			"tayfa_id": tayfa.String(), "report_id": rep.String(), "target_type": p.TargetType,

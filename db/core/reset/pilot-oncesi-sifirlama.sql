@@ -44,10 +44,12 @@ DECLARE
   -- Tamamı silinen tablolar: tayfalar ve içerikleri, etkinlikler ve
   -- bileşenleri, soru-cevap, anketler, sosyal (arkadaşlık, engel, puan,
   -- öneri), rozet ve istatistik sonuçları, kütüphane, materyal, garaj,
-  -- şikâyetler, platform yasakları, profil kopyaları, yüklemeler, denetim
+  -- şikâyetler, yasal bekletmeler (pilot öncesi gerçek kullanıcı yok),
+  -- platform yasakları, profil kopyaları, yüklemeler, denetim
   -- kaydı (audit_logs) ve outbox tüketici konumları.
   silinen constant text[] := ARRAY[
     'announcements', 'answer_votes', 'answers', 'audit_logs',
+    'behavior_flags',
     'discover_joins', 'event_badge_runs', 'event_bracket_games',
     'event_bracket_matches', 'event_brackets', 'event_celebration_winners',
     'event_celebrations', 'event_checklist_items', 'event_components',
@@ -64,8 +66,10 @@ DECLARE
     'event_vehicles', 'event_vote_closures', 'event_vote_options',
     'event_votes', 'events', 'friend_request_outcomes', 'friend_scores',
     'friend_suggestions', 'friendships', 'garage_tayfa_visibility',
-    'garage_vehicles', 'invitation_outcomes', 'invites', 'library_items',
+    'garage_vehicles', 'invitation_outcomes', 'invites',
+    'legal_hold_notices', 'legal_holds', 'library_items',
     'library_loans', 'library_queue', 'materials', 'memberships',
+    'moderation_flags',
     'now_notification_counters', 'poll_options', 'poll_votes', 'polls',
     'question_tags', 'questions', 'reports', 'social_settings', 'tags',
     'tayfa_badges', 'tayfa_daily_items', 'tayfa_daily_state',
@@ -81,6 +85,7 @@ DECLARE
     'catalog_interests', 'catalog_meta', 'catalog_score_presets',
     'catalog_study_tags',  -- katalog (ADR-0024, ADR-0025, ADR-0042)
     'blocked_domains',     -- engelli alan adları (platform kuralı); ekleyen boşalır
+    'moderation_terms',    -- kelime listesi (platform kuralı, #372); kişi tutmaz
     'job_runs',            -- arka plan işlerinin son çalışması; kişisel veri yok
     'domain_events',       -- yalnızca catalog.changed olayları kalır
     'goose_db_version'     -- migration geçmişi

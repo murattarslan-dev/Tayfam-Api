@@ -27,6 +27,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/badge"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/home"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
@@ -229,6 +230,10 @@ func (s *Service) Create(ctx context.Context, user id.ID, in CreateInput) (View,
 		if err := setInterests(ctx, q, tayfaID, interests, true, now); err != nil {
 			return err
 		}
+		// A term match never blocks; it opens a flag for the panel (#372).
+		if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfaID}, now, name, desc); err != nil {
+			return err
+		}
 		return record(ctx, q, tayfaID, user, EventCreated, EventCreated, nil)
 	})
 	if err != nil {
@@ -389,6 +394,20 @@ func (s *Service) Update(ctx context.Context, user, tayfa id.ID, in UpdateInput)
 		}
 		if set[FieldInterests] {
 			if err := setInterests(ctx, q, tayfa, interests, false, s.now()); err != nil {
+				return err
+			}
+		}
+		// Only the fields written now are checked: an unchanged text the
+		// panel already cleared is not flagged again (#372).
+		var texts []string
+		if set[FieldName] {
+			texts = append(texts, name)
+		}
+		if set[FieldDescription] {
+			texts = append(texts, desc)
+		}
+		if len(texts) > 0 {
+			if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa}, s.now(), texts...); err != nil {
 				return err
 			}
 		}
@@ -604,6 +623,9 @@ func (s *Service) Convert(ctx context.Context, user, tayfa id.ID, in ConvertInpu
 			return apperr.ErrTayfaNotFound
 		}
 		if err := setInterests(ctx, q, tayfa, interests, true, now); err != nil {
+			return err
+		}
+		if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa}, now, name, desc); err != nil {
 			return err
 		}
 		for _, mod := range Modules {

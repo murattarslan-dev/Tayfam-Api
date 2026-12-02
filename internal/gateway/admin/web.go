@@ -69,7 +69,7 @@ const (
 
 func parseTemplates() (map[string]*template.Template, error) {
 	// The page templates; each is parsed with layout.html.
-	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "reports", "report", "audit", "discover", "catalog", "catalog_form"}
+	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "reports", "report", "audit", "discover", "catalog", "catalog_form", "moderation", "behavior", "legalholds"}
 	out := make(map[string]*template.Template, len(pageNames))
 	for _, name := range pageNames {
 		t, err := template.New("layout.html").Funcs(templateFuncs()).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
@@ -981,6 +981,22 @@ func noticeText(code string) string {
 		return "Alan adı engelli listesine eklendi."
 	case "alan-adi-kaldirildi":
 		return "Alan adı engelli listesinden çıkarıldı."
+	case "terim-eklendi":
+		return "Terim kelime listesine eklendi."
+	case "terim-kaldirildi":
+		return "Terim kelime listesinden çıkarıldı."
+	case "isaret-kapandi":
+		return "İşaret kapatıldı."
+	case "delil-dondu":
+		return "Delil donduruldu."
+	case "delil-zaten":
+		return "Bu hedef zaten dondurulmuş; mevcut bekletme aşağıda."
+	case "delil-uzatildi":
+		return "Bekletme süresi değiştirildi."
+	case "delil-kaldirildi":
+		return "Bekletme kaldırıldı."
+	case "makam-kaydedildi":
+		return "Yetkili makam kaydı eklendi."
 	}
 	return ""
 }
@@ -1013,6 +1029,14 @@ func errorText(code string) string {
 		return "Form doğrulanamadı. Sayfayı yenileyip tekrar deneyin."
 	case "alan-adi":
 		return "Alan adı geçersiz, eklerken zaten listede ya da çıkarırken listede değil."
+	case "terim":
+		return "Terim geçersiz (2–64 karakter, harf ve rakam), bu eşleşme türüyle zaten listede ya da listede değil."
+	case "isaret":
+		return "İşaret bulunamadı ya da zaten kapatılmış."
+	case "delil":
+		return "Bekletme yapılamadı: kategori ve süre (1–3650 gün) seçilmeli; kayıt bulunamadı ya da bekletme artık açık değil."
+	case "makam":
+		return "Kayıt eklenemedi: tür, kurum ve geçmiş bir tarih seçilmeli; başvuru numarası en fazla 100 karakter, tek satır."
 	}
 	return ""
 }

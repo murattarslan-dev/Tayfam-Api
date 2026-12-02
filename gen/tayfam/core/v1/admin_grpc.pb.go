@@ -44,6 +44,18 @@ const (
 	AdminService_SaveCatalogScorePreset_FullMethodName     = "/tayfam.core.v1.AdminService/SaveCatalogScorePreset"
 	AdminService_BlockDomain_FullMethodName                = "/tayfam.core.v1.AdminService/BlockDomain"
 	AdminService_UnblockDomain_FullMethodName              = "/tayfam.core.v1.AdminService/UnblockDomain"
+	AdminService_ListModerationTerms_FullMethodName        = "/tayfam.core.v1.AdminService/ListModerationTerms"
+	AdminService_AddModerationTerm_FullMethodName          = "/tayfam.core.v1.AdminService/AddModerationTerm"
+	AdminService_RemoveModerationTerm_FullMethodName       = "/tayfam.core.v1.AdminService/RemoveModerationTerm"
+	AdminService_ListModerationFlags_FullMethodName        = "/tayfam.core.v1.AdminService/ListModerationFlags"
+	AdminService_DecideModerationFlag_FullMethodName       = "/tayfam.core.v1.AdminService/DecideModerationFlag"
+	AdminService_ListBehaviorFlags_FullMethodName          = "/tayfam.core.v1.AdminService/ListBehaviorFlags"
+	AdminService_DecideBehaviorFlag_FullMethodName         = "/tayfam.core.v1.AdminService/DecideBehaviorFlag"
+	AdminService_ListLegalHolds_FullMethodName             = "/tayfam.core.v1.AdminService/ListLegalHolds"
+	AdminService_PlaceLegalHold_FullMethodName             = "/tayfam.core.v1.AdminService/PlaceLegalHold"
+	AdminService_ExtendLegalHold_FullMethodName            = "/tayfam.core.v1.AdminService/ExtendLegalHold"
+	AdminService_ReleaseLegalHold_FullMethodName           = "/tayfam.core.v1.AdminService/ReleaseLegalHold"
+	AdminService_AddLegalHoldNotice_FullMethodName         = "/tayfam.core.v1.AdminService/AddLegalHoldNotice"
 )
 
 // AdminServiceClient is the client API for AdminService service.
@@ -63,7 +75,13 @@ const (
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item. Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -178,6 +196,85 @@ type AdminServiceClient interface {
 	// Errors: ERROR_REASON_VALIDATION (domain: not on the list), and as
 	// BlockDomain.
 	UnblockDomain(ctx context.Context, in *UnblockDomainRequest, opts ...grpc.CallOption) (*UnblockDomainResponse, error)
+	// ListModerationTerms returns the whole term list, by category.
+	ListModerationTerms(ctx context.Context, in *ListModerationTermsRequest, opts ...grpc.CallOption) (*ListModerationTermsResponse, error)
+	// AddModerationTerm adds a term. It is stored normalized (Turkish lower
+	// case, letters with marks folded, digits written for letters turned into
+	// them, repeated letters reduced): 2–64 characters of a–z and 0–9,
+	// words separated by one space. It applies to texts written from now on.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "term": not a valid term, or
+	// already on the list with this match; "match"; "category"; the problem
+	// in the ErrorInfo metadata), ERROR_REASON_REASON_REQUIRED,
+	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	AddModerationTerm(ctx context.Context, in *AddModerationTermRequest, opts ...grpc.CallOption) (*AddModerationTermResponse, error)
+	// RemoveModerationTerm removes a term. Open flags stay open.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "term_id": not on the list), and
+	// as AddModerationTerm.
+	RemoveModerationTerm(ctx context.Context, in *RemoveModerationTermRequest, opts ...grpc.CallOption) (*RemoveModerationTermResponse, error)
+	// ListModerationFlags lists the open flags, oldest first, at most 200,
+	// with the target's current text, the categories that matched and the
+	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
+	ListModerationFlags(ctx context.Context, in *ListModerationFlagsRequest, opts ...grpc.CallOption) (*ListModerationFlagsResponse, error)
+	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
+	// ACTIONED (the administrator acted, for example suspended the tayfa).
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
+	// "decision"), ERROR_REASON_REASON_REQUIRED,
+	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	DecideModerationFlag(ctx context.Context, in *DecideModerationFlagRequest, opts ...grpc.CallOption) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error)
+	// ListLegalHolds lists the active holds (the soonest to expire first),
+	// then the ended ones (the latest first); at most 200, with their notices.
+	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
+	// PlaceLegalHold holds a report's target (report_id; the reported
+	// content while core still has its row, the tayfa for a report about a
+	// tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+	// days days (0: the configured default; 1–3650). If the target is
+	// already held, nothing changes and that hold is returned (created
+	// false).
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+	// exactly one, or no such record; "category"; "days"),
+	// ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error)
+	// ExtendLegalHold sets an active hold's end to days days from now
+	// (1–3650; it may also shorten it).
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+	// "days"), and as PlaceLegalHold.
+	ExtendLegalHold(ctx context.Context, in *ExtendLegalHoldRequest, opts ...grpc.CallOption) (*ExtendLegalHoldResponse, error)
+	// ReleaseLegalHold ends an active hold. What it kept is deleted by the
+	// next purge if it was deleted.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+	// as PlaceLegalHold.
+	ReleaseLegalHold(ctx context.Context, in *ReleaseLegalHoldRequest, opts ...grpc.CallOption) (*ReleaseLegalHoldResponse, error)
+	// AddLegalHoldNotice records a report to an authority, an authority's
+	// written request or a delivery of the requested data, on a hold
+	// (active or ended). The platform audit entry
+	// (legal_hold.authority_report) records who and why; the kind, the
+	// authority, the date and the reference are kept on the notice.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+	// "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+	// "reference": at most 100 characters, one line), and as PlaceLegalHold.
+	AddLegalHoldNotice(ctx context.Context, in *AddLegalHoldNoticeRequest, opts ...grpc.CallOption) (*AddLegalHoldNoticeResponse, error)
 }
 
 type adminServiceClient struct {
@@ -438,6 +535,126 @@ func (c *adminServiceClient) UnblockDomain(ctx context.Context, in *UnblockDomai
 	return out, nil
 }
 
+func (c *adminServiceClient) ListModerationTerms(ctx context.Context, in *ListModerationTermsRequest, opts ...grpc.CallOption) (*ListModerationTermsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListModerationTermsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListModerationTerms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) AddModerationTerm(ctx context.Context, in *AddModerationTermRequest, opts ...grpc.CallOption) (*AddModerationTermResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddModerationTermResponse)
+	err := c.cc.Invoke(ctx, AdminService_AddModerationTerm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) RemoveModerationTerm(ctx context.Context, in *RemoveModerationTermRequest, opts ...grpc.CallOption) (*RemoveModerationTermResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveModerationTermResponse)
+	err := c.cc.Invoke(ctx, AdminService_RemoveModerationTerm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListModerationFlags(ctx context.Context, in *ListModerationFlagsRequest, opts ...grpc.CallOption) (*ListModerationFlagsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListModerationFlagsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListModerationFlags_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DecideModerationFlag(ctx context.Context, in *DecideModerationFlagRequest, opts ...grpc.CallOption) (*DecideModerationFlagResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideModerationFlagResponse)
+	err := c.cc.Invoke(ctx, AdminService_DecideModerationFlag_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListBehaviorFlags(ctx context.Context, in *ListBehaviorFlagsRequest, opts ...grpc.CallOption) (*ListBehaviorFlagsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBehaviorFlagsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListBehaviorFlags_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DecideBehaviorFlag(ctx context.Context, in *DecideBehaviorFlagRequest, opts ...grpc.CallOption) (*DecideBehaviorFlagResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideBehaviorFlagResponse)
+	err := c.cc.Invoke(ctx, AdminService_DecideBehaviorFlag_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLegalHoldsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListLegalHolds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaceLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_PlaceLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ExtendLegalHold(ctx context.Context, in *ExtendLegalHoldRequest, opts ...grpc.CallOption) (*ExtendLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtendLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_ExtendLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ReleaseLegalHold(ctx context.Context, in *ReleaseLegalHoldRequest, opts ...grpc.CallOption) (*ReleaseLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseLegalHoldResponse)
+	err := c.cc.Invoke(ctx, AdminService_ReleaseLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) AddLegalHoldNotice(ctx context.Context, in *AddLegalHoldNoticeRequest, opts ...grpc.CallOption) (*AddLegalHoldNoticeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddLegalHoldNoticeResponse)
+	err := c.cc.Invoke(ctx, AdminService_AddLegalHoldNotice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AdminServiceServer is the server API for AdminService service.
 // All implementations must embed UnimplementedAdminServiceServer
 // for forward compatibility.
@@ -455,7 +672,13 @@ func (c *adminServiceClient) UnblockDomain(ctx context.Context, in *UnblockDomai
 // (except the reporter's own evidence_text of a DM report), who voted for
 // what in a poll, any location (meeting points, catch coordinates, check-in
 // positions), and the content of a tayfa (announcements, events, questions,
-// answers, polls, catches) except the one reported item. Tayfa metadata
+// answers, polls, catches) except the one reported item and the text of an
+// item the term check flagged (ListModerationFlags, ADR-0047: an event's
+// title and description; since the second stage also a question, an
+// answer, a library item, a material, a garage vehicle, a guest's
+// nickname, a free vote option, an event question, a daily item or the
+// home countdown's title; the flag works as the system reporting that
+// item). Tayfa metadata
 // (name, description, counts, staff, state) is visible, also for private
 // tayfas (Notion "Kötüye Kullanım ve Genç Kullanıcı Güvenliği"). There is
 // no way to act as a user.
@@ -570,6 +793,85 @@ type AdminServiceServer interface {
 	// Errors: ERROR_REASON_VALIDATION (domain: not on the list), and as
 	// BlockDomain.
 	UnblockDomain(context.Context, *UnblockDomainRequest) (*UnblockDomainResponse, error)
+	// ListModerationTerms returns the whole term list, by category.
+	ListModerationTerms(context.Context, *ListModerationTermsRequest) (*ListModerationTermsResponse, error)
+	// AddModerationTerm adds a term. It is stored normalized (Turkish lower
+	// case, letters with marks folded, digits written for letters turned into
+	// them, repeated letters reduced): 2–64 characters of a–z and 0–9,
+	// words separated by one space. It applies to texts written from now on.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "term": not a valid term, or
+	// already on the list with this match; "match"; "category"; the problem
+	// in the ErrorInfo metadata), ERROR_REASON_REASON_REQUIRED,
+	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	AddModerationTerm(context.Context, *AddModerationTermRequest) (*AddModerationTermResponse, error)
+	// RemoveModerationTerm removes a term. Open flags stay open.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "term_id": not on the list), and
+	// as AddModerationTerm.
+	RemoveModerationTerm(context.Context, *RemoveModerationTermRequest) (*RemoveModerationTermResponse, error)
+	// ListModerationFlags lists the open flags, oldest first, at most 200,
+	// with the target's current text, the categories that matched and the
+	// terms that match the current text now (none when the text changed since).
+	// A flag of a target that no longer exists (purged) is listed with
+	// target_deleted and no texts, so it can be closed.
+	ListModerationFlags(context.Context, *ListModerationFlagsRequest) (*ListModerationFlagsResponse, error)
+	// DecideModerationFlag closes an open flag: CLEARED (nothing wrong) or
+	// ACTIONED (the administrator acted, for example suspended the tayfa).
+	// Either way the target shows in Keşfet again if the listing rules hold
+	// (only a tayfa's or an event's flag hides anything from Keşfet). The
+	// platform audit entry names the flag's tayfa; for a garage vehicle, its
+	// owner (user); for a purged garage vehicle, no target.
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "flag_id": no such open flag;
+	// "decision"), ERROR_REASON_REASON_REQUIRED,
+	// ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error)
+	// ListBehaviorFlags lists the open behavior flags, oldest first, at most
+	// 200, with the signals and the highest counts seen.
+	ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error)
+	// DecideBehaviorFlag closes an open behavior flag: CLEARED or ACTIONED.
+	// What happened before the decision is not counted again for the target.
+	// The platform audit entry names the tayfa or the user.
+	//
+	// Errors: as DecideModerationFlag.
+	DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error)
+	// ListLegalHolds lists the active holds (the soonest to expire first),
+	// then the ended ones (the latest first); at most 200, with their notices.
+	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
+	// PlaceLegalHold holds a report's target (report_id; the reported
+	// content while core still has its row, the tayfa for a report about a
+	// tayfa, otherwise the report itself) or a whole tayfa (tayfa_id), for
+	// days days (0: the configured default; 1–3650). If the target is
+	// already held, nothing changes and that hold is returned (created
+	// false).
+	//
+	// Errors: ERROR_REASON_VALIDATION (field "report_id" or "tayfa_id": give
+	// exactly one, or no such record; "category"; "days"),
+	// ERROR_REASON_REASON_REQUIRED, ERROR_REASON_REAUTHENTICATION_REQUIRED.
+	PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error)
+	// ExtendLegalHold sets an active hold's end to days days from now
+	// (1–3650; it may also shorten it).
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold;
+	// "days"), and as PlaceLegalHold.
+	ExtendLegalHold(context.Context, *ExtendLegalHoldRequest) (*ExtendLegalHoldResponse, error)
+	// ReleaseLegalHold ends an active hold. What it kept is deleted by the
+	// next purge if it was deleted.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id": no such active hold), and
+	// as PlaceLegalHold.
+	ReleaseLegalHold(context.Context, *ReleaseLegalHoldRequest) (*ReleaseLegalHoldResponse, error)
+	// AddLegalHoldNotice records a report to an authority, an authority's
+	// written request or a delivery of the requested data, on a hold
+	// (active or ended). The platform audit entry
+	// (legal_hold.authority_report) records who and why; the kind, the
+	// authority, the date and the reference are kept on the notice.
+	//
+	// Errors: ERROR_REASON_VALIDATION ("hold_id"; "kind"; "authority";
+	// "occurred_on": YYYY-MM-DD, not in the future and at most ten years ago;
+	// "reference": at most 100 characters, one line), and as PlaceLegalHold.
+	AddLegalHoldNotice(context.Context, *AddLegalHoldNoticeRequest) (*AddLegalHoldNoticeResponse, error)
 	mustEmbedUnimplementedAdminServiceServer()
 }
 
@@ -654,6 +956,42 @@ func (UnimplementedAdminServiceServer) BlockDomain(context.Context, *BlockDomain
 }
 func (UnimplementedAdminServiceServer) UnblockDomain(context.Context, *UnblockDomainRequest) (*UnblockDomainResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnblockDomain not implemented")
+}
+func (UnimplementedAdminServiceServer) ListModerationTerms(context.Context, *ListModerationTermsRequest) (*ListModerationTermsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListModerationTerms not implemented")
+}
+func (UnimplementedAdminServiceServer) AddModerationTerm(context.Context, *AddModerationTermRequest) (*AddModerationTermResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddModerationTerm not implemented")
+}
+func (UnimplementedAdminServiceServer) RemoveModerationTerm(context.Context, *RemoveModerationTermRequest) (*RemoveModerationTermResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveModerationTerm not implemented")
+}
+func (UnimplementedAdminServiceServer) ListModerationFlags(context.Context, *ListModerationFlagsRequest) (*ListModerationFlagsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListModerationFlags not implemented")
+}
+func (UnimplementedAdminServiceServer) DecideModerationFlag(context.Context, *DecideModerationFlagRequest) (*DecideModerationFlagResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideModerationFlag not implemented")
+}
+func (UnimplementedAdminServiceServer) ListBehaviorFlags(context.Context, *ListBehaviorFlagsRequest) (*ListBehaviorFlagsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBehaviorFlags not implemented")
+}
+func (UnimplementedAdminServiceServer) DecideBehaviorFlag(context.Context, *DecideBehaviorFlagRequest) (*DecideBehaviorFlagResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideBehaviorFlag not implemented")
+}
+func (UnimplementedAdminServiceServer) ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLegalHolds not implemented")
+}
+func (UnimplementedAdminServiceServer) PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlaceLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) ExtendLegalHold(context.Context, *ExtendLegalHoldRequest) (*ExtendLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExtendLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) ReleaseLegalHold(context.Context, *ReleaseLegalHoldRequest) (*ReleaseLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseLegalHold not implemented")
+}
+func (UnimplementedAdminServiceServer) AddLegalHoldNotice(context.Context, *AddLegalHoldNoticeRequest) (*AddLegalHoldNoticeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddLegalHoldNotice not implemented")
 }
 func (UnimplementedAdminServiceServer) mustEmbedUnimplementedAdminServiceServer() {}
 func (UnimplementedAdminServiceServer) testEmbeddedByValue()                      {}
@@ -1126,6 +1464,222 @@ func _AdminService_UnblockDomain_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminService_ListModerationTerms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListModerationTermsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListModerationTerms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListModerationTerms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListModerationTerms(ctx, req.(*ListModerationTermsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_AddModerationTerm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddModerationTermRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).AddModerationTerm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_AddModerationTerm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).AddModerationTerm(ctx, req.(*AddModerationTermRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_RemoveModerationTerm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveModerationTermRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).RemoveModerationTerm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_RemoveModerationTerm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).RemoveModerationTerm(ctx, req.(*RemoveModerationTermRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListModerationFlags_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListModerationFlagsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListModerationFlags(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListModerationFlags_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListModerationFlags(ctx, req.(*ListModerationFlagsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DecideModerationFlag_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideModerationFlagRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DecideModerationFlag(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DecideModerationFlag_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DecideModerationFlag(ctx, req.(*DecideModerationFlagRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListBehaviorFlags_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBehaviorFlagsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListBehaviorFlags_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListBehaviorFlags(ctx, req.(*ListBehaviorFlagsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DecideBehaviorFlag_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideBehaviorFlagRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DecideBehaviorFlag_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DecideBehaviorFlag(ctx, req.(*DecideBehaviorFlagRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListLegalHolds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLegalHoldsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListLegalHolds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListLegalHolds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListLegalHolds(ctx, req.(*ListLegalHoldsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_PlaceLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlaceLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).PlaceLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_PlaceLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).PlaceLegalHold(ctx, req.(*PlaceLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ExtendLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtendLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ExtendLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ExtendLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ExtendLegalHold(ctx, req.(*ExtendLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ReleaseLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ReleaseLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ReleaseLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ReleaseLegalHold(ctx, req.(*ReleaseLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_AddLegalHoldNotice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddLegalHoldNoticeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).AddLegalHoldNotice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_AddLegalHoldNotice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).AddLegalHoldNotice(ctx, req.(*AddLegalHoldNoticeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AdminService_ServiceDesc is the grpc.ServiceDesc for AdminService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1232,6 +1786,54 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnblockDomain",
 			Handler:    _AdminService_UnblockDomain_Handler,
+		},
+		{
+			MethodName: "ListModerationTerms",
+			Handler:    _AdminService_ListModerationTerms_Handler,
+		},
+		{
+			MethodName: "AddModerationTerm",
+			Handler:    _AdminService_AddModerationTerm_Handler,
+		},
+		{
+			MethodName: "RemoveModerationTerm",
+			Handler:    _AdminService_RemoveModerationTerm_Handler,
+		},
+		{
+			MethodName: "ListModerationFlags",
+			Handler:    _AdminService_ListModerationFlags_Handler,
+		},
+		{
+			MethodName: "DecideModerationFlag",
+			Handler:    _AdminService_DecideModerationFlag_Handler,
+		},
+		{
+			MethodName: "ListBehaviorFlags",
+			Handler:    _AdminService_ListBehaviorFlags_Handler,
+		},
+		{
+			MethodName: "DecideBehaviorFlag",
+			Handler:    _AdminService_DecideBehaviorFlag_Handler,
+		},
+		{
+			MethodName: "ListLegalHolds",
+			Handler:    _AdminService_ListLegalHolds_Handler,
+		},
+		{
+			MethodName: "PlaceLegalHold",
+			Handler:    _AdminService_PlaceLegalHold_Handler,
+		},
+		{
+			MethodName: "ExtendLegalHold",
+			Handler:    _AdminService_ExtendLegalHold_Handler,
+		},
+		{
+			MethodName: "ReleaseLegalHold",
+			Handler:    _AdminService_ReleaseLegalHold_Handler,
+		},
+		{
+			MethodName: "AddLegalHoldNotice",
+			Handler:    _AdminService_AddLegalHoldNotice_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

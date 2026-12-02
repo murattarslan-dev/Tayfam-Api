@@ -174,6 +174,19 @@ var wantAppPrivileges = map[string]string{
 	// deletion clears who added one (#334).
 	"materials":       "DELETE,INSERT,SELECT,UPDATE(author_id,deleted_at,deleted_by,domain,photo1_upload_id,photo2_upload_id,photo3_upload_id,subject_key,title,topic_key,updated_at,url)",
 	"blocked_domains": "DELETE,INSERT,SELECT,UPDATE(created_by)",
+	// Issue #372: terms are added and removed on the platform panel, never
+	// changed; a flag never moves to another target, only its categories,
+	// status and times are written.
+	"moderation_terms": "DELETE,INSERT,SELECT",
+	"moderation_flags": "INSERT,SELECT,UPDATE(categories,decided_at,status,updated_at)",
+	// T-15: a behavior flag never moves to another target; it goes a year
+	// after its decision and with the user's account.
+	"behavior_flags": "DELETE,INSERT,SELECT,UPDATE(admin_blockers,decided_at,departures,dm_limit_days,joins,new_account_joins,reporters,signals,status,updated_at)",
+	// Issue #378 (ADR-0049): a legal hold never moves to another target;
+	// only its end is set or changed, and ended holds are deleted after a
+	// year. A notice record is never changed (it goes with its hold).
+	"legal_holds":        "DELETE,INSERT,SELECT,UPDATE(expires_at,release_kind,released_at)",
+	"legal_hold_notices": "INSERT,SELECT",
 	// Issue #272: a garage vehicle never moves to another person and its
 	// request ID never changes; a visibility row never moves.
 	"garage_vehicles":         "DELETE,INSERT,SELECT,UPDATE(color,deleted_at,deleted_by,make,model,model_year,note,photo1_upload_id,photo2_upload_id,photo3_upload_id,updated_at)",

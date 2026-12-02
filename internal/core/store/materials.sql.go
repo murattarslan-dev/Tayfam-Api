@@ -125,7 +125,7 @@ func (q *Queries) GetMaterialByClientRequest(ctx context.Context, arg GetMateria
 }
 
 const getMaterialForUpdate = `-- name: GetMaterialForUpdate :one
-SELECT m.id, m.author_id, m.kind, m.url AS link, m.domain,
+SELECT m.id, m.author_id, m.kind, m.title, m.url AS link, m.domain,
        m.photo1_upload_id, m.photo2_upload_id, m.photo3_upload_id,
        m.subject_key, m.topic_key, m.deleted_at,
        material_domain_blocked(m.domain)::boolean AS blocked
@@ -143,6 +143,7 @@ type GetMaterialForUpdateRow struct {
 	ID             pgtype.UUID
 	AuthorID       pgtype.UUID
 	Kind           string
+	Title          string
 	Link           pgtype.Text
 	Domain         pgtype.Text
 	Photo1UploadID pgtype.UUID
@@ -163,6 +164,7 @@ func (q *Queries) GetMaterialForUpdate(ctx context.Context, arg GetMaterialForUp
 		&i.ID,
 		&i.AuthorID,
 		&i.Kind,
+		&i.Title,
 		&i.Link,
 		&i.Domain,
 		&i.Photo1UploadID,

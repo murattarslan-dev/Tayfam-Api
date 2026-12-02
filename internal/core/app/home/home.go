@@ -11,6 +11,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -205,6 +206,25 @@ func cleanInputs(in []Input) ([]Input, error) {
 	return out, nil
 }
 
+// countdownTitle returns the countdown's title in c, or "" when key is
+// not the countdown or it has no settings.
+func countdownTitle(key string, c Config) string {
+	if key == KeyCountdown && c.Countdown != nil {
+		return c.Countdown.Title
+	}
+	return ""
+}
+
+// checkTerms runs the countdown's title through the term check when it
+// changed (ADR-0027 §4, ADR-0012, ADR-0047 "Ek: ikinci aşama"). The
+// countdown has no ID of its own: its flag's target is the tayfa, with its
+// own kind (it does not hide the tayfa from Keşfet). A match never refuses
+// the write.
+func checkTerms(ctx context.Context, sc *component.TayfaScope, prev, next string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Kind: moderation.TargetHomeCountdown, ID: sc.Tayfa},
+		sc.Now, moderation.Changed(prev, next))
+}
+
 // Set replaces the tayfa's layout with in, in its order: every widget of
 // the list (Widgets) exactly once, whether on and with its settings. A
 // widget whose module is off may be switched on; it shows once the module
@@ -224,6 +244,21 @@ func (s *Service) Set(ctx context.Context, user, tayfa id.ID, in []Input) ([]Ite
 			return err
 		}
 		q := sc.Q()
+		prev, err := layout(ctx, q, tayfa)
+		if err != nil {
+			return err
+		}
+		prevTitle, nextTitle := "", ""
+		for _, it := range prev {
+			if t := countdownTitle(it.Key, it.Config); t != "" {
+				prevTitle = t
+			}
+		}
+		for _, v := range clean {
+			if t := countdownTitle(v.Key, v.Config); t != "" {
+				nextTitle = t
+			}
+		}
 		enabled := []string{}
 		for i, v := range clean {
 			raw, err := encodeConfig(v.Key, v.Config)
@@ -239,6 +274,9 @@ func (s *Service) Set(ctx context.Context, user, tayfa id.ID, in []Input) ([]Ite
 			if v.Enabled {
 				enabled = append(enabled, v.Key)
 			}
+		}
+		if err := checkTerms(ctx, sc, prevTitle, nextTitle); err != nil {
+			return err
 		}
 		target := txn.Target{Type: "tayfa", ID: tayfa}
 		if err := sc.Audit(ctx, AuditUpdated, target, map[string]any{"enabled": enabled}); err != nil {

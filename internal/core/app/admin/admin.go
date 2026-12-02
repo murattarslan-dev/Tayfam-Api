@@ -39,6 +39,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/legalhold"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/auth"
@@ -93,7 +94,10 @@ type Config struct {
 	// §5) and to a DM report's evidence photo (ADR-0031); nil means no
 	// links.
 	Media ReportedMedia
-	Now   func() time.Time // optional, for tests
+	// LegalHoldDays is a new legal hold's default length (ADR-0049); zero
+	// means legalhold.DefaultDays.
+	LegalHoldDays int
+	Now           func() time.Time // optional, for tests
 }
 
 // ReportedMedia is media.Service's panel links.
@@ -116,6 +120,12 @@ func New(cfg Config) (*Service, error) {
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.LegalHoldDays == 0 {
+		cfg.LegalHoldDays = legalhold.DefaultDays
+	}
+	if !legalhold.ValidDays(cfg.LegalHoldDays) {
+		return nil, errors.New("admin: geçersiz yasal bekletme süresi")
 	}
 	return &Service{cfg: cfg, q: store.New(cfg.Pool)}, nil
 }
@@ -156,8 +166,11 @@ func ValidReason(reason string) bool {
 // the action's other writes (outbox events last).
 func audit(ctx context.Context, q *store.Queries, c Caller, tayfa id.ID, action, targetType string, target id.ID, reason string, extra map[string]string) error {
 	p := map[string]any{
-		"action": action, "target_type": targetType, "target_id": target.String(),
-		"reason": reason, "admin_session_id": c.Session.String(),
+		"action": action, "reason": reason, "admin_session_id": c.Session.String(),
+	}
+	// An entry without a target (targetType empty) carries no target.
+	if targetType != "" {
+		p["target_type"], p["target_id"] = targetType, target.String()
 	}
 	if tayfa != (id.ID{}) {
 		p["tayfa_id"] = tayfa.String()

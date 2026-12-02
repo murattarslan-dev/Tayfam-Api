@@ -218,7 +218,7 @@ func (q *Queries) ListHikeAlertRecipients(ctx context.Context, arg ListHikeAlert
 const listPurgeableTayfas = `-- name: ListPurgeableTayfas :many
 
 SELECT id FROM tayfas
-WHERE deleted_at <= $1
+WHERE deleted_at <= $1 AND NOT legal_hold_blocks(id, id)
 ORDER BY deleted_at, id
 LIMIT $2
 FOR UPDATE SKIP LOCKED
@@ -232,11 +232,18 @@ type ListPurgeableTayfasParams struct {
 // ---------------------------------------------------------------------------
 // 30 günlük kalıcı silme (v14 "Saklama süreleri", CLAUDE.md "Silme")
 //
+// Açık yasal bekletmedeki satırlar, tayfası bütünüyle dondurulmuş içerik ve
+// bekletmedeki bir içeriğin üst kaydı (soru, etkinlik) atlanır
+// (legal_hold_blocks, ADR-0049).
+//
 // Tayfa satırı silinince bağlı her şey foreign key'lerle (ON DELETE CASCADE)
 // gider; memberships ve audit_logs trigger'ları tayfa satırı artık yokken
 // silmeye izin verir (00001). Katılım geçmişi (user_activity_records) SET
 // NULL ile kalır. İçerik tabloları parti parti silinir.
 // ---------------------------------------------------------------------------
+// Açık yasal bekletmesi olan tayfa (ya da içinde bekletmedeki bir şey
+// olan tayfa) kalıcı silinmez (ADR-0049): cascade bekletmedekini de
+// götürürdü.
 func (q *Queries) ListPurgeableTayfas(ctx context.Context, arg ListPurgeableTayfasParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listPurgeableTayfas, arg.DeletedBefore, arg.N)
 	if err != nil {
@@ -422,7 +429,7 @@ func (q *Queries) MarkHikeAlertSent(ctx context.Context, arg MarkHikeAlertSentPa
 
 const purgeAnnouncements = `-- name: PurgeAnnouncements :execrows
 DELETE FROM announcements WHERE id IN (
-  SELECT x.id FROM announcements x WHERE x.deleted_at <= $1
+  SELECT x.id FROM announcements x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -441,7 +448,7 @@ func (q *Queries) PurgeAnnouncements(ctx context.Context, arg PurgeAnnouncements
 
 const purgeAnswers = `-- name: PurgeAnswers :execrows
 DELETE FROM answers WHERE id IN (
-  SELECT x.id FROM answers x WHERE x.deleted_at <= $1
+  SELECT x.id FROM answers x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -460,7 +467,7 @@ func (q *Queries) PurgeAnswers(ctx context.Context, arg PurgeAnswersParams) (int
 
 const purgeDailyItems = `-- name: PurgeDailyItems :execrows
 DELETE FROM tayfa_daily_items WHERE id IN (
-  SELECT x.id FROM tayfa_daily_items x WHERE x.deleted_at <= $1
+  SELECT x.id FROM tayfa_daily_items x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -480,7 +487,7 @@ func (q *Queries) PurgeDailyItems(ctx context.Context, arg PurgeDailyItemsParams
 
 const purgeEventPhotos = `-- name: PurgeEventPhotos :execrows
 DELETE FROM event_photos WHERE id IN (
-  SELECT x.id FROM event_photos x WHERE x.deleted_at <= $1
+  SELECT x.id FROM event_photos x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -500,7 +507,7 @@ func (q *Queries) PurgeEventPhotos(ctx context.Context, arg PurgeEventPhotosPara
 
 const purgeEventQuestions = `-- name: PurgeEventQuestions :execrows
 DELETE FROM event_questions WHERE id IN (
-  SELECT x.id FROM event_questions x WHERE x.deleted_at <= $1
+  SELECT x.id FROM event_questions x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -520,7 +527,7 @@ func (q *Queries) PurgeEventQuestions(ctx context.Context, arg PurgeEventQuestio
 
 const purgeEvents = `-- name: PurgeEvents :execrows
 DELETE FROM events WHERE id IN (
-  SELECT x.id FROM events x WHERE x.deleted_at <= $1
+  SELECT x.id FROM events x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -542,7 +549,7 @@ func (q *Queries) PurgeEvents(ctx context.Context, arg PurgeEventsParams) (int64
 
 const purgeGarageVehicles = `-- name: PurgeGarageVehicles :execrows
 DELETE FROM garage_vehicles WHERE id IN (
-  SELECT x.id FROM garage_vehicles x WHERE x.deleted_at <= $1
+  SELECT x.id FROM garage_vehicles x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, NULL)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -566,6 +573,7 @@ DELETE FROM library_items WHERE id IN (
   SELECT x.id FROM library_items x
   WHERE x.status = 'withdrawn' AND x.withdrawn_at <= $1
     AND NOT EXISTS (SELECT 1 FROM library_loans l WHERE l.item_id = x.id)
+    AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.withdrawn_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -606,7 +614,7 @@ func (q *Queries) PurgeLibraryLoans(ctx context.Context, arg PurgeLibraryLoansPa
 
 const purgeLogEntries = `-- name: PurgeLogEntries :execrows
 DELETE FROM event_log_entries WHERE id IN (
-  SELECT x.id FROM event_log_entries x WHERE x.deleted_at <= $1
+  SELECT x.id FROM event_log_entries x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -627,7 +635,7 @@ func (q *Queries) PurgeLogEntries(ctx context.Context, arg PurgeLogEntriesParams
 
 const purgeMaterials = `-- name: PurgeMaterials :execrows
 DELETE FROM materials WHERE id IN (
-  SELECT x.id FROM materials x WHERE x.deleted_at <= $1
+  SELECT x.id FROM materials x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -647,7 +655,7 @@ func (q *Queries) PurgeMaterials(ctx context.Context, arg PurgeMaterialsParams) 
 
 const purgePolls = `-- name: PurgePolls :execrows
 DELETE FROM polls WHERE id IN (
-  SELECT x.id FROM polls x WHERE x.deleted_at <= $1
+  SELECT x.id FROM polls x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -667,7 +675,7 @@ func (q *Queries) PurgePolls(ctx context.Context, arg PurgePollsParams) (int64, 
 
 const purgeQuestions = `-- name: PurgeQuestions :execrows
 DELETE FROM questions WHERE id IN (
-  SELECT x.id FROM questions x WHERE x.deleted_at <= $1
+  SELECT x.id FROM questions x WHERE x.deleted_at <= $1 AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT $2 FOR UPDATE SKIP LOCKED)
 `
 
@@ -686,7 +694,7 @@ func (q *Queries) PurgeQuestions(ctx context.Context, arg PurgeQuestionsParams) 
 }
 
 const purgeTayfa = `-- name: PurgeTayfa :execrows
-DELETE FROM tayfas WHERE id = $1 AND deleted_at <= $2
+DELETE FROM tayfas WHERE id = $1 AND deleted_at <= $2 AND NOT legal_hold_blocks(id, id)
 `
 
 type PurgeTayfaParams struct {

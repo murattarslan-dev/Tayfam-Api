@@ -42,6 +42,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog/definition"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
@@ -596,6 +597,11 @@ func createIn(ctx context.Context, q *store.Queries, c caller, b *batch, p Plan)
 	if err := setFields(ctx, q, eventID, values, false); err != nil {
 		return id.ID{}, id.ID{}, err
 	}
+	// A term match never blocks; it opens a flag for the panel and keeps
+	// the event out of Keşfet until the panel decides (#372).
+	if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa, Event: eventID}, c.now, p.title, p.desc); err != nil {
+		return id.ID{}, id.ID{}, err
+	}
 	// The organizer's selections, checked against the same type version.
 	if err := component.Apply(ctx, q, et, eventID, p.in.Components); err != nil {
 		return id.ID{}, id.ID{}, err
@@ -769,6 +775,9 @@ func (s *Service) Update(ctx context.Context, user, tayfa, event id.ID, fields [
 			if err := setCover(ctx, q, c, tayfa, event, in.CoverUploadID); err != nil {
 				return err
 			}
+		}
+		if err := checkTerms(ctx, q, c, tayfa, event, set, title, desc); err != nil {
+			return err
 		}
 		if set[FieldTitle] && access.Instant(c.tayfa) {
 			// An instant tayfa is named after its event (ADR-0032 §2).
@@ -1051,4 +1060,21 @@ func int4(n int32) pgtype.Int4 {
 		return pgtype.Int4{}
 	}
 	return pgtype.Int4{Int32: n, Valid: true}
+}
+
+// checkTerms runs the title and description written now through the term
+// check (#372): only the fields written, so an unchanged text the panel
+// already cleared is not flagged again.
+func checkTerms(ctx context.Context, q *store.Queries, c caller, tayfa, event id.ID, set map[string]bool, title, desc string) error {
+	var texts []string
+	if set[FieldTitle] {
+		texts = append(texts, title)
+	}
+	if set[FieldDescription] {
+		texts = append(texts, desc)
+	}
+	if len(texts) == 0 {
+		return nil
+	}
+	return moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa, Event: event}, c.now, texts...)
 }

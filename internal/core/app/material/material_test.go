@@ -534,3 +534,25 @@ func TestChecks(t *testing.T) {
 		t.Error("servis engelli alan adını değiştirebildi")
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a material
+// whose title or link matches a term is added with an open flag in its
+// tayfa.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, _ := e.newTayfa(t)
+	a := e.member(t, tf, authz.Member)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'contains', 'other')`, id.New().PG())
+	m := e.add(t, a, tf, linkInput("Türev özeti", "https://example.com/portakal-notlari", "subject_a", ""))
+	plain := e.add(t, a, tf, linkInput("İntegral özeti", "https://example.com/integral", "subject_a", ""))
+	var n int
+	must(t, e.admin.QueryRow(ctx, `SELECT count(*) FROM moderation_flags WHERE target_type = 'material' AND tayfa_id = $1 AND status = 'open' AND target_id = $2`,
+		tf.PG(), m.ID.PG()).Scan(&n))
+	if n != 1 {
+		t.Fatalf("bağlantı işaretlenmedi: %d", n)
+	}
+	must(t, e.admin.QueryRow(ctx, `SELECT count(*) FROM moderation_flags WHERE target_id = $1`, plain.ID.PG()).Scan(&n))
+	if n != 0 {
+		t.Fatalf("eşleşmeyen materyal işaretlendi: %d", n)
+	}
+}

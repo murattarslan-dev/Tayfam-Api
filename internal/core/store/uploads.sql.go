@@ -184,11 +184,13 @@ const deleteUserUploads = `-- name: DeleteUserUploads :execrows
 UPDATE uploads SET status = 'deleting'
 WHERE user_id = $1 AND status <> 'deleting'
   AND NOT (purpose IN ('cover', 'report_evidence') AND attached_type IS NOT NULL)
+  AND NOT (attached_id IS NOT NULL AND legal_hold_blocks(attached_id, tayfa_id))
 `
 
 // Hesap silme (user.deleted): kullanıcının dosyaları silinir; bağlı kapak
 // görselleri tayfanındır, bağlı şikâyet kanıtı platformundur (rapor
-// durdukça, ADR-0031); yalnızca sahiplikleri kaldırılır.
+// durdukça, ADR-0031); yalnızca sahiplikleri kaldırılır. Açık yasal
+// bekletmedeki içeriğin dosyası kalır (ADR-0049).
 func (q *Queries) DeleteUserUploads(ctx context.Context, userID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUserUploads, userID)
 	if err != nil {

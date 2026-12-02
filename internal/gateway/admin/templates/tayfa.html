@@ -95,4 +95,24 @@
 </form>
 </div>
 {{end}}
+<h2>Delil</h2>
+<div class="card">
+<h3>Delil dondur</h3>
+<p class="hint">Tayfanın tamamı dondurulur: tayfa ve içindeki hiçbir şey kalıcı silinmez. Bekletme içeriği gizlemez; kalıcı silinmesini durdurur. Yönetim: <a href="/delil">Delil</a>.</p>
+<form class="stack" method="post" action="/delil/tayfa/{{.Data.Tayfa.Tayfa.TayfaId}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label for="kategori-delil">Kategori</label>
+  <select id="kategori-delil" name="kategori" required>
+    <option value="cocuk-guvenligi">Çocuk/genç güvenliği</option>
+    <option value="siddet">Gerçek şiddet tehdidi</option>
+    <option value="suc">Açık suç şüphesi (uyuşturucu ticareti, fuhşa aracılık, kumar organizasyonu)</option>
+    <option value="makam-talebi">Yetkili makam talebi</option>
+    <option value="diger">Diğer</option>
+  </select>
+  <label for="gun-delil">Süre, gün (boş: varsayılan)</label>
+  <input type="number" id="gun-delil" name="gun" min="1" max="3650">
+  {{template "reason" "delil"}}
+  <button type="submit" class="danger">Dondur</button>
+</form>
+</div>
 {{end}}
