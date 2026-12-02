@@ -235,6 +235,25 @@ toplamları herkese açık kalır. Yönetici ve moderatör için istisna yoktur.
   kendi değerinin döndüğünü ve tayfa toplamının herkesinkini içerdiğini;
   gRPC ve gateway testleri eski listenin boş kaldığını sabitler.
 
+## REST `contributions` alanının kaldırılması (T-24)
+
+- **REST:** `TayfaStats.contributions` ve `TayfaStatContribution` şeması
+  sözleşmeden, gateway yanıtından kalkar; yanıtta `contributions` anahtarı
+  hiç yoktur (gateway testi sabitler).
+- **Sıra şartı:** 0.3.0–0.4.3 arası bütün yayınlanmış istemcilerin üretilmiş
+  `TayfaStats.fromJson`'ı `contributions`'ı zorunlu liste olarak okur; alan
+  gelmezse tayfa istatistik ekranı ve ana sayfa düzeni ayarları hata verir.
+  Bu yüzden kaldırma prod'a ancak alanı okumayan (bu sözleşmeden üretilmiş)
+  istemci yayınlanıp `CLIENT_MIN_VERSION_ANDROID`/`_IOS` o sürüme
+  çekildikten sonra çıkar. Üretilmiş istemci bilinmeyen anahtarı yok
+  saydığı için yeni istemci, alanı hâlâ gönderen sunucuyla da çalışır.
+- **proto değişmedi:** `GetTayfaStatsResponse.contributions` (4) ve
+  `TayfaStatContribution` `deprecated` kalır; `buf breaking` (FILE) alan ve
+  mesaj silmeye `reserved` ile de izin vermez. İç sözleşmedir, istemciye
+  çıkmaz; core onu hiç doldurmaz, gateway hiç yazmaz.
+- **Veritabanı:** sütun yok (`contributions` `user_stats`'tan okunan bir
+  listeydi); migration gerekmez.
+
 ## Gerekçe
 
 - **Donmuş veri:** Vitrindeki sayı geriye dönük oynarsa güven kaybolur;
