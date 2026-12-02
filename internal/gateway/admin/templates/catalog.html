@@ -4,6 +4,21 @@
 <h1>Katalog</h1>
 <p class="hint">Katalog sürümü {{$d.Resp.CatalogVersion}}. Anahtar değişmez, kayıt silinmez: kaldırmak için emekliye ayırın. Her değişiklik önce önizlenir; kaydetmek gerekçe ve son 5 dakikada Google girişi ister, denetim kaydına yazılır.</p>
 
+{{if $d.Untranslated}}
+<div class="card">
+<h2>İngilizcesi eksik olabilir</h2>
+<p class="hint">Bu kayıtlarda İngilizce ad boş ya da Türkçesiyle aynı. Panelden seed sonrası eklenip çeviri sözlüğünde olmayan kayıtlar Türkçe metni İngilizce olarak aldı (ADR-0050); düzeltmek için kaydı açıp İngilizce adı (tür tanımında alan ve seçenek etiketlerinin <code>en</code>'ini) girin. İki dilde aynı olan adlar (ör. Yoga, LGS) da burada görünür; onları olduğu gibi bırakın.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Kayıt</th><th>Anahtar</th><th>Türkçe ad</th></tr></thead>
+<tbody>
+{{range $d.Untranslated}}
+<tr><td>{{.Kind}}</td><td><a href="/katalog/{{.Path}}?anahtar={{.Key}}">{{.Key}}</a></td><td>{{range $i, $t := .Texts}}{{if $i}}, {{end}}{{$t}}{{end}}</td></tr>
+{{end}}
+</tbody>
+</table></div>
+</div>
+{{end}}
+
 <h2>İlgi alanları</h2>
 <p><a href="/katalog/ilgi-alani">Yeni ilgi alanı</a></p>
 <div class="table-wrap"><table>
@@ -11,7 +26,7 @@
 <tbody>
 {{range $d.Resp.Interests}}
 <tr>
-  <td><a href="/katalog/ilgi-alani?anahtar={{.Key}}">{{.Key}}</a></td>
+  <td><a href="/katalog/ilgi-alani?anahtar={{.Key}}">{{.Key}}</a>{{if index $d.Flagged (print "ilgi-alani/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</td>
   <td>{{index .Labels "tr"}}</td>
   <td>{{index .Labels "en"}}</td>
   <td>{{.Position}}</td>
@@ -29,7 +44,7 @@
 <tbody>
 {{range $d.Resp.EventTypes}}
 <tr>
-  <td><a href="/katalog/tur?anahtar={{.Type.Key}}">{{.Type.Key}}</a></td>
+  <td><a href="/katalog/tur?anahtar={{.Type.Key}}">{{.Type.Key}}</a>{{if index $d.Flagged (print "tur/" .Type.Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</td>
   <td>{{index .Type.Labels "tr"}}</td>
   <td>{{index .Type.Labels "en"}}</td>
   <td class="ids">{{range $i, $k := .Type.InterestKeys}}{{if $i}}, {{end}}{{$k}}{{end}}</td>
@@ -49,7 +64,7 @@
 <tbody>
 {{range $d.Resp.Badges}}
 <tr>
-  <td><a href="/katalog/rozet?anahtar={{.Key}}">{{.Key}}</a></td>
+  <td><a href="/katalog/rozet?anahtar={{.Key}}">{{.Key}}</a>{{if index $d.Flagged (print "rozet/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</td>
   <td>{{index .Labels "tr"}}</td>
   <td>{{index .Labels "en"}}</td>
   <td>{{label .Scope}}</td>
@@ -69,14 +84,14 @@
 {{if $d.Resp.StudyTags}}
 <ul>
 {{range (index $d.Children "")}}
-  <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
+  <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}{{if index $d.Flagged (print "ders-konu/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}
   {{with (index $d.Children .Key)}}
   <ul>
   {{range .}}
-    <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}
+    <li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}{{if index $d.Flagged (print "ders-konu/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}
     {{with (index $d.Children .Key)}}
     <ul>
-    {{range .}}<li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}</li>{{end}}
+    {{range .}}<li><a href="/katalog/ders-konu?anahtar={{.Key}}">{{index .Labels "tr"}}</a> <span lang="en">({{index .Labels "en"}})</span> <span class="ids">{{.Key}}</span>{{if eq (label .Status) "Emekli"}} <span class="tag warn">Emekli</span>{{end}}{{if index $d.Flagged (print "ders-konu/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</li>{{end}}
     </ul>
     {{end}}
     </li>
@@ -97,7 +112,7 @@
 <tbody>
 {{range $d.Resp.ScorePresets}}
 <tr>
-  <td><a href="/katalog/on-ayar?anahtar={{.Key}}">{{.Key}}</a></td>
+  <td><a href="/katalog/on-ayar?anahtar={{.Key}}">{{.Key}}</a>{{if index $d.Flagged (print "on-ayar/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</td>
   <td>{{index .Labels "tr"}}</td>
   <td>{{index .Labels "en"}}</td>
   <td>{{.Position}}</td>
