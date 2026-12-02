@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$csrf := .CSRF}}
 <h1>Kelime filtresi</h1>
-<p class="hint">Tayfa adı ve açıklaması, etkinlik başlığı ve açıklaması ve tayfa içindeki serbest metinler (soru-cevap, soru havuzu, kütüphane, materyal, günlük, ana sayfa geri sayımı, etkinlikteki misafir takma adı, oylama seçeneği ve sorular) ile garaj araçları yazıldığı anda bu listeden geçer. Eşleşme yayını engellemez; kayıt aşağıdaki kuyruğa düşer ve sistemin o içeriği şikâyet etmesi gibi işler: burada yalnızca eşleşen içeriğin metni görünür. Yalnızca tayfa ya da etkinlik işareti açıkken etkinlik (tayfa işaretliyse tayfanın bütün etkinlikleri) Keşfet'te görünmez. Liste yalnızca bu sayfada görünür: denetim kaydına terimin kendisi değil kimliği yazılır.</p>
+<p class="hint">Tayfa adı ve açıklaması, etkinlik başlığı ve açıklaması ve tayfa içindeki serbest metinler (soru-cevap, soru havuzu, kütüphane, materyal, günlük, ana sayfa geri sayımı, etkinlikteki misafir takma adı, oylama seçeneği ve sorular) ile garaj araçları yazıldığı anda bu listeden geçer. Eşleşme yayını engellemez; kayıt aşağıdaki kuyruğa düşer ve sistemin o içeriği şikâyet etmesi gibi işler: burada yalnızca eşleşen içeriğin metni görünür. Yalnızca tayfa ya da etkinlik işareti açıkken etkinlik (tayfa işaretliyse tayfanın bütün etkinlikleri) Keşfet'te görünmez. Liste yalnızca bu sayfada görünür: denetim kaydına terimin kendisi değil kimliği yazılır. Kapanan işaretler kararından bir yıl sonra silinir (yasal bekletmedeki hedefinki hariç).</p>
 {{template "reauth" .}}
 
 <h2>İnceleme kuyruğu</h2>
@@ -15,7 +15,7 @@
   {{range .Texts}}
   <dt>{{textField .Field}}</dt><dd>{{.Text}}</dd>
   {{else}}
-  <dt>Metin</dt><dd>— (içerik artık yok)</dd>
+  <dt>Metin</dt><dd>— (içerik artık yok; kalıcı silindiyse işaret günlük saklama işinde kendiliğinden kapanır)</dd>
   {{end}}
   {{if and .EventId (ne (print .TargetType) "MODERATION_TARGET_TYPE_EVENT")}}<dt>Etkinlik</dt><dd>{{.EventTitle}}{{if .EventDeleted}} <span class="tag">Silindi</span>{{end}}</dd>{{end}}
   {{if .TayfaId}}<dt>Tayfa durumu</dt><dd>{{if .TayfaDeleted}}<span class="tag">Silindi</span>{{else if .TayfaSuspended}}<span class="tag">Askıda</span>{{else}}Etkin{{end}}</dd>{{end}}

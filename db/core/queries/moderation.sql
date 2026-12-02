@@ -120,3 +120,53 @@ WHERE id = @id AND status = 'open';
 -- gösterir (identity'nin hedef türleri arasında araç yoktur).
 -- name: AdminGarageVehicleOwner :one
 SELECT owner_id FROM garage_vehicles WHERE id = @id;
+
+-- Saklama (T-56, T-61; ADR-0047 "Ek: saklama ve hedefi kalıcı silinen
+-- işaret").
+
+-- Hedefi kalıcı silinmiş açık işaret 'target_gone' ile kendiliğinden
+-- kapanır. Tayfa ve etkinlik işaretleri cascade ile gittiği için yalnızca
+-- ikinci aşamanın türlerine bakılır. Yasal bekletmesi olan hedefin
+-- (hedefin kendisi, etkinliği ya da tayfası) işaretine dokunulmaz.
+-- name: CloseModerationFlagsWithoutTarget :execrows
+UPDATE moderation_flags
+SET status = 'target_gone', decided_at = @now::timestamptz, updated_at = @now::timestamptz
+WHERE id IN (
+    SELECT f.id FROM moderation_flags f
+    WHERE f.status = 'open' AND f.target_type NOT IN ('tayfa', 'event')
+      AND NOT CASE f.target_type
+        WHEN 'question' THEN EXISTS (SELECT 1 FROM questions x WHERE x.id = f.target_id)
+        WHEN 'answer' THEN EXISTS (SELECT 1 FROM answers x WHERE x.id = f.target_id)
+        WHEN 'library_item' THEN EXISTS (SELECT 1 FROM library_items x WHERE x.id = f.target_id)
+        WHEN 'material' THEN EXISTS (SELECT 1 FROM materials x WHERE x.id = f.target_id)
+        WHEN 'garage_vehicle' THEN EXISTS (SELECT 1 FROM garage_vehicles x WHERE x.id = f.target_id)
+        WHEN 'event_guest' THEN EXISTS (SELECT 1 FROM event_guest_players x WHERE x.id = f.target_id)
+        WHEN 'event_vote_option' THEN EXISTS (SELECT 1 FROM event_vote_options x WHERE x.id = f.target_id)
+        WHEN 'event_question' THEN EXISTS (SELECT 1 FROM event_questions x WHERE x.id = f.target_id)
+        WHEN 'daily_item' THEN EXISTS (SELECT 1 FROM tayfa_daily_items x WHERE x.id = f.target_id)
+        WHEN 'home_countdown' THEN EXISTS (SELECT 1 FROM tayfa_home_widgets x
+                                           WHERE x.tayfa_id = f.target_id AND x.widget_key = 'countdown')
+        ELSE true
+      END
+      AND NOT legal_hold_blocks(f.target_id, f.tayfa_id)
+      AND (f.event_id IS NULL OR NOT legal_hold_blocks(f.event_id, f.tayfa_id))
+    ORDER BY f.created_at, f.id
+    LIMIT @n
+    FOR UPDATE SKIP LOCKED
+  )
+  AND status = 'open';
+
+-- Kapanmış işaret kararından bir yıl sonra silinir (behavior_flags ile
+-- aynı, ADR-0048); yasal bekletmesi olan hedefin işareti kalır.
+-- name: DeleteOldModerationFlags :execrows
+DELETE FROM moderation_flags
+WHERE id IN (
+    SELECT f.id FROM moderation_flags f
+    WHERE f.status <> 'open' AND f.decided_at < @decided_before::timestamptz
+      AND NOT legal_hold_blocks(f.target_id, f.tayfa_id)
+      AND (f.event_id IS NULL OR NOT legal_hold_blocks(f.event_id, f.tayfa_id))
+    ORDER BY f.decided_at, f.id
+    LIMIT @n
+    FOR UPDATE SKIP LOCKED
+  )
+  AND status <> 'open';

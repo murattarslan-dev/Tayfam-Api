@@ -150,6 +150,8 @@ engeller. Deploy manifestlerine değer eklenmez; varsayılanlar koddadır.
   değişiklik her iki koşulu da korumalıdır.
 - `moderation_flags`'ın kapanmış işaretlerinin saklama süresi (ADR-0047
   "Sonuçlar") bu PR'da ele alınmadı: o tablo T-53'te değişiyor; ayrı iş.
+  **Güncel hali:** aynı süre (bir yıl) seçildi; ADR-0047 "Ek: saklama ve
+  hedefi kalıcı silinen işaret" (T-56).
 
 ## Değerlendirilen alternatifler
 

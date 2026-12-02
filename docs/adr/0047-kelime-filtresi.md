@@ -114,7 +114,8 @@ devam eder (ADR-0012: yayın engellenmez).
 - Her kontrol bütün listeyi okur; liste elle girilen küçük bir listedir.
   Büyürse önbellek ayrı karar olur.
 - Kapanmış işaretler şimdilik silinmez (kişi ve metin tutmazlar); saklama
-  süresi davranış sinyalleriyle (T-15) birlikte ele alınır.
+  süresi davranış sinyalleriyle (T-15) birlikte ele alınır. **Güncel hali:**
+  aşağıdaki "Ek: saklama ve hedefi kalıcı silinen işaret" (bir yıl).
 
 ## Ek: ikinci aşama (2026-12-01; issue #372, migration 00072)
 
@@ -184,6 +185,54 @@ yoktur (görev tanımındaki listede değillerdi).
   yoktur; "İşlem yapıldı" için tayfayı askıya alma, kullanıcı yaptırımı gibi
   mevcut araçlar kullanılır.
 
+## Ek: saklama ve hedefi kalıcı silinen işaret (2026-12-02; issue #395, migration 00076)
+
+### Saklama süresi
+
+Kapanmış işaret (`cleared`, `actioned`, `target_gone`) kararından
+(`decided_at`) **bir yıl** sonra günlük saklama işiyle (`ExpireRecords` →
+`ExpireModerationFlags`) silinir: davranış işaretleriyle (ADR-0048) aynı
+süre. Açık işaret süreyle silinmez. İşaret kişi ve metin tutmaz; bir yıl,
+aynı hedef için geçmiş kararların panelde ve denetim kaydında birlikte
+okunabileceği süredir (denetim kaydı da bir yıl tutulur). core_app işarette
+`DELETE` alır (yalnızca bu iş siler).
+
+### Hedefi kalıcı silinen açık işaret
+
+İkinci aşamanın türlerinin (soru, cevap, kütüphane kalemi, materyal, garaj
+aracı, misafir, oylama seçeneği, etkinlik sorusu, günlük, ana sayfa geri
+sayımı) tablolarına foreign key yoktur; hedefi kalıcı silinen açık işaret
+(ör. hesabı silinen kişinin garaj aracı) panelde elle kapatılmak zorundaydı.
+Artık aynı günlük iş, satırı kalmamış hedefin açık işaretini
+**`target_gone`** durumuyla kapatır (`decided_at` = iş zamanı); bir yıl sonra
+öbür kapanmış işaretler gibi silinir. Tayfa ve etkinlik işaretleri zaten
+cascade ile gider. Yalnızca silinmiş (soft delete) hedef hâlâ satırıyla
+durduğu için kuyrukta kalır ("Silindi"); 30 günlük kalıcı silmeden sonraki
+ilk çalışmada kapanır. Denetim kaydı yazılmaz: kapanış bir panel kararı
+değildir ve hedefin kişisi ya da tayfası bilinmeyebilir.
+
+**Neden yeni durum, `cleared` değil:** `cleared` panelin "sorun yok"
+kararıdır; kimse içeriğe bakmadan kapanan işaretin bu kararla karışması
+kaydı yanıltır. Kapalı durum listesine tek değer eklenir (CHECK); her
+okuma zaten yalnızca `open`'a baktığı için (kuyruk, tekil açık işaret,
+Keşfet) başka değişiklik gerekmez. `DecideModerationFlag` yalnızca açık
+işareti kapatır; sözleşme (`ModerationDecision`) değişmez.
+
+### Yasal bekletme
+
+`legal_hold_blocks` (ADR-0049) hedef için (hedefin kendisi, etkinliği ya da
+tayfası) doğru dönerse işaret ne silinir ne kendiliğinden kapanır: bekletme
+sürdükçe kuyrukta ya da kapalı haliyle kalır, bekletme bitince sonraki
+çalışmada işlenir.
+
+### Panel sözleşmesi
+
+`api/openapi/admin.yaml`'a #373'ten eksik kalan `/moderasyon` yolları
+(sayfa, terim ekleme ve kaldırma, işaret kararı) ve şikâyet fotoğrafı
+yönlendirmeleri (`/sikayetler/{id}/kanit-fotografi`, `/mesaj-fotografi`)
+eklendi. Sözleşme testi artık iki yönlüdür: yönlendiricinin kaydettiği her
+sayfa ve değişiklik sözleşmede de bulunmalıdır.
+
 ## Değerlendirilen alternatifler
 
 - **Yazmayı reddetmek:** ADR-0012 ile çelişir; yanlış pozitif kullanıcıyı
@@ -193,5 +242,9 @@ yoktur (görev tanımındaki listede değillerdi).
 - **İkinci aşamada her tür için ayrı nullable foreign key kolonu:** kalıcı
   silmede cascade sağlardı, ama on kolon ve her yeni türde migration
   demekti; çok biçimli hedef + kapatılabilir "içerik yok" işareti seçildi.
+- **Hedefi kalıcı silinince her silme yolunda işareti kapatmak (trigger ya
+  da sorgu):** anında olur, ama on tablo ve her yeni silme yolu takılma
+  noktası ister. Günlük işte tek sorgu seçildi; gecikme en fazla bir gün ve
+  işaret bu sürede zaten "Silindi" olarak görünür.
 - **Okuma anında eşleştirme (Keşfet sorgusunda):** her akış isteğinde metin
   normalleştirme; panel kuyruğu yine ayrı bir kayıt isterdi.

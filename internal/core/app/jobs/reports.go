@@ -10,6 +10,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/availability"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/legalhold"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/localday"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/report"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
@@ -116,7 +117,38 @@ func (s *Service) ExpireRecords(ctx context.Context) (int, error) {
 	if err != nil {
 		return reports + audits + int(nf) + int(ni) + int(na) + nd + int(nq), fmt.Errorf("şimdi sayacı saklama: %w", err) //nolint:gosec // row counts
 	}
-	return reports + audits + int(nf) + int(ni) + int(na) + nd + int(nq) + int(nn), nil //nolint:gosec // row counts
+	total := reports + audits + int(nf) + int(ni) + int(na) + nd + int(nq) + int(nn) //nolint:gosec // row counts
+	nm, err := s.ExpireModerationFlags(ctx)
+	return total + nm, err
+}
+
+// ExpireModerationFlags closes the open term check flags whose target was
+// deleted for good (moderation.FlagTargetGone) and deletes the flags closed
+// moderation.FlagRetention ago (T-56, T-61; ADR-0047 "Ek: saklama"). Flags
+// whose target, event or tayfa is under a legal hold are left alone
+// (ADR-0049). It returns how many rows it changed.
+func (s *Service) ExpireModerationFlags(ctx context.Context) (int, error) {
+	now := s.now()
+	closed, err := s.drain(ctx, JobRetention, retentionBatch, func(q *store.Queries) (int, error) {
+		n, err := q.CloseModerationFlagsWithoutTarget(ctx, store.CloseModerationFlagsWithoutTargetParams{Now: ts(now), N: retentionBatch})
+		if err != nil {
+			return 0, fmt.Errorf("hedefi silinen kelime işareti: %w", err)
+		}
+		return int(n), nil //nolint:gosec // at most one batch
+	})
+	if err != nil {
+		return closed, err
+	}
+	gone, err := s.drain(ctx, JobRetention, retentionBatch, func(q *store.Queries) (int, error) {
+		n, err := q.DeleteOldModerationFlags(ctx, store.DeleteOldModerationFlagsParams{
+			DecidedBefore: ts(now.Add(-moderation.FlagRetention)), N: retentionBatch,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("kelime işareti saklama: %w", err)
+		}
+		return int(n), nil //nolint:gosec // at most one batch
+	})
+	return closed + gone, err
 }
 
 // JoinQRRetention is how long the hash of a join QR token is kept.
