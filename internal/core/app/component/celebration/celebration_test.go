@@ -163,7 +163,7 @@ func (e *env) exec(t *testing.T, sql string, args ...any) {
 func (e *env) addType(t *testing.T, key, def string) {
 	t.Helper()
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 }
@@ -623,7 +623,7 @@ func TestCelebrationOutsideTypeVersion(t *testing.T) {
 	// version has none.
 	e.clock.set(time.Now().UTC().Truncate(time.Microsecond))
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ($1, 2, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, optType, optV2)
+		VALUES ($1, 2, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, optType, optV2)
 	e.exec(t, `UPDATE catalog_event_types SET version = 2, definition = $2::jsonb WHERE key = $1`, optType, optV2)
 	newer := e.newEvent(t, tf, admin, optType)
 	if newer.TypeVersion != 2 || on1.TypeVersion != 1 {

@@ -59,7 +59,7 @@ func setup(t *testing.T) *env {
 	e := &env{svc: home.New(fw), tayfas: tayfas, pool: d.App, admin: d.Admin}
 	for key, def := range map[string]string{cupType: cupDef, bloodType: bloodDef} {
 		e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 		e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 			SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 	}

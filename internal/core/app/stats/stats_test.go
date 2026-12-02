@@ -71,7 +71,7 @@ func setup(t *testing.T) *env {
 	e.exec(t, `DELETE FROM catalog_badges`)
 	for key, def := range map[string]string{fishType: fishDef, bloodType: bloodDef} {
 		e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 		e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 			SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 	}
@@ -212,7 +212,7 @@ func TestRecompute(t *testing.T) {
 		{"test_tayfa_two", "tayfa", `{"kind": "threshold", "metric": "events", "value": 2, "period": "all_time"}`},
 		{"test_tayfa_three", "tayfa", `{"kind": "threshold", "metric": "events", "value": 3, "period": "all_time"}`},
 	} {
-		_, err := e.admin.Exec(ctx, `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ($1, $2, $3, '{"tr": "Rozet"}', 'crown', $4::jsonb)`,
+		_, err := e.admin.Exec(ctx, `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ($1, $2, $3, '{"tr": "Rozet", "en": "Rozet"}', 'crown', $4::jsonb)`,
 			b.key, b.scope, i+1, b.rule)
 		must(t, err)
 	}

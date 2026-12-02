@@ -84,9 +84,12 @@ type catalogForm struct {
 	Create    bool
 	Key       string
 	Position  string
-	Labels    string
-	Status    string
-	Icon      string
+	// LabelTR and LabelEN are the entry's Turkish and English names; both
+	// are required (ADR-0050).
+	LabelTR string
+	LabelEN string
+	Status  string
+	Icon    string
 	// Interest.
 	Widgets string
 	// Event type.
@@ -135,7 +138,7 @@ func (h *handlers) catalogFormPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.URL.Query().Get("anahtar")
-	f := &catalogForm{Kind: kind, KindLabel: catalogKinds[kind], Create: key == "", Status: "active", Labels: `{"tr": ""}`}
+	f := &catalogForm{Kind: kind, KindLabel: catalogKinds[kind], Create: key == "", Status: "active"}
 	switch kind {
 	case "tur":
 		f.Definition, f.InPerson = "{}", true
@@ -174,9 +177,9 @@ func (h *handlers) renderCatalogForm(w http.ResponseWriter, r *http.Request, cod
 	h.render(w, r, code, "catalog_form", p)
 }
 
-func labelsText(m map[string]string) string {
-	b, _ := json.Marshal(m) // map of strings; cannot fail
-	return string(b)
+// setLabels puts an entry's names into the form.
+func (f *catalogForm) setLabels(m map[string]string) {
+	f.LabelTR, f.LabelEN = m["tr"], m["en"]
 }
 
 func statusText(s corev1.CatalogStatus) string {
@@ -194,7 +197,8 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 	case "ilgi-alani":
 		for _, in := range resp.GetInterests() {
 			if in.GetKey() == key {
-				f.Position, f.Labels, f.Icon = strconv.Itoa(int(in.GetPosition())), labelsText(in.GetLabels()), in.GetIcon()
+				f.Position, f.Icon = strconv.Itoa(int(in.GetPosition())), in.GetIcon()
+				f.setLabels(in.GetLabels())
 				f.Status, f.Widgets = statusText(in.GetStatus()), strings.Join(in.GetDefaultWidgets(), ", ")
 				return true
 			}
@@ -203,7 +207,8 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 		for _, et := range resp.GetEventTypes() {
 			t := et.GetType()
 			if t.GetKey() == key {
-				f.Position, f.Labels, f.Icon = strconv.Itoa(int(et.GetPosition())), labelsText(t.GetLabels()), t.GetIcon()
+				f.Position, f.Icon = strconv.Itoa(int(et.GetPosition())), t.GetIcon()
+				f.setLabels(t.GetLabels())
 				f.Status, f.Interests, f.Version = statusText(t.GetStatus()), strings.Join(t.GetInterestKeys(), ", "), t.GetVersion()
 				f.InPerson = slices.Contains(t.GetModes(), corev1.EventMode_EVENT_MODE_IN_PERSON)
 				f.Online = slices.Contains(t.GetModes(), corev1.EventMode_EVENT_MODE_ONLINE)
@@ -214,7 +219,8 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 	case "rozet":
 		for _, b := range resp.GetBadges() {
 			if b.GetKey() == key {
-				f.Position, f.Labels, f.Icon = strconv.Itoa(int(b.GetPosition())), labelsText(b.GetLabels()), b.GetIcon()
+				f.Position, f.Icon = strconv.Itoa(int(b.GetPosition())), b.GetIcon()
+				f.setLabels(b.GetLabels())
 				f.Status = statusText(b.GetStatus())
 				f.Scope = map[corev1.BadgeScope]string{corev1.BadgeScope_BADGE_SCOPE_TAYFA: "tayfa"}[b.GetScope()]
 				if f.Scope == "" {
@@ -239,7 +245,8 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 	case "ders-konu":
 		for _, t := range resp.GetStudyTags() {
 			if t.GetKey() == key {
-				f.Position, f.Labels, f.Parent = strconv.Itoa(int(t.GetPosition())), labelsText(t.GetLabels()), t.GetParentKey()
+				f.Position, f.Parent = strconv.Itoa(int(t.GetPosition())), t.GetParentKey()
+				f.setLabels(t.GetLabels())
 				f.Status = statusText(t.GetStatus())
 				return true
 			}
@@ -247,7 +254,8 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 	case "on-ayar":
 		for _, p := range resp.GetScorePresets() {
 			if p.GetKey() == key {
-				f.Position, f.Labels, f.Params = strconv.Itoa(int(p.GetPosition())), labelsText(p.GetLabels()), indentJSON(p.GetParams())
+				f.Position, f.Params = strconv.Itoa(int(p.GetPosition())), indentJSON(p.GetParams())
+				f.setLabels(p.GetLabels())
 				f.Status = statusText(p.GetStatus())
 				return true
 			}
@@ -275,7 +283,7 @@ func readCatalogForm(r *http.Request, kind string) *catalogForm {
 	v := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
 	f := &catalogForm{
 		Kind: kind, KindLabel: catalogKinds[kind], Create: r.PostFormValue("yeni") == "1",
-		Key: v("anahtar"), Position: v("sira"), Labels: v("adlar"), Status: v("durum"), Icon: v("ikon"),
+		Key: v("anahtar"), Position: v("sira"), LabelTR: v("ad_tr"), LabelEN: v("ad_en"), Status: v("durum"), Icon: v("ikon"),
 		Widgets: v("bilesenler"), Interests: v("ilgi_alanlari"), InPerson: r.PostFormValue("yuz_yuze") == "1",
 		Online: r.PostFormValue("online") == "1", Definition: v("tanim"),
 		Scope: v("kapsam"), RuleKind: v("kural"), Metric: v("metrik"), Value: v("deger"), Period: v("donem"),
@@ -292,12 +300,13 @@ type formProblem string
 
 func (p formProblem) Error() string { return string(p) }
 
-func parseLabels(s string) (map[string]string, error) {
-	var m map[string]string
-	if err := json.Unmarshal([]byte(s), &m); err != nil {
-		return nil, formProblem(`Adlar bir JSON nesnesi olmalı, örneğin {"tr": "Doğa", "en": "Nature"}.`)
+// labels is the entry's names as core takes them. Both are required
+// (ADR-0050); core checks them again (length, one line).
+func (f *catalogForm) labels() (map[string]string, error) {
+	if f.LabelTR == "" || f.LabelEN == "" {
+		return nil, formProblem("Türkçe ve İngilizce ad zorunlu.")
 	}
-	return m, nil
+	return map[string]string{"tr": f.LabelTR, "en": f.LabelEN}, nil
 }
 
 func parsePosition(s string) (int32, error) {
@@ -332,7 +341,7 @@ func splitList(s string) []string {
 // save sends the form to core: with validateOnly as a preview, otherwise
 // as a save with reason.
 func (f *catalogForm) save(ctx context.Context, core CoreAdminClient, validateOnly bool, reason string) (*corev1.CatalogCheck, error) {
-	labels, err := parseLabels(f.Labels)
+	labels, err := f.labels()
 	if err != nil {
 		return nil, err
 	}

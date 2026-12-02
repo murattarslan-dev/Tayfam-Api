@@ -237,7 +237,7 @@ type CatalogInterest struct {
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// Listing order, ascending.
 	Position int32 `protobuf:"varint,2,opt,name=position,proto3" json:"position,omitempty"`
-	// Language to name.
+	// Language to name; "tr" and "en" are always set (ADR-0050).
 	Labels map[string]string `protobuf:"bytes,3,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Icon   string            `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
 	Status CatalogStatus     `protobuf:"varint,5,opt,name=status,proto3,enum=tayfam.core.v1.CatalogStatus" json:"status,omitempty"`
@@ -327,7 +327,7 @@ type CatalogEventType struct {
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// One to three interests; the first is the main one.
 	InterestKeys []string `protobuf:"bytes,2,rep,name=interest_keys,json=interestKeys,proto3" json:"interest_keys,omitempty"`
-	// Language to name.
+	// Language to name; "tr" and "en" are always set (ADR-0050).
 	Labels map[string]string `protobuf:"bytes,3,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Icon   string            `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
 	// The modes an event of this type may have.
@@ -442,7 +442,7 @@ type CatalogStudyTag struct {
 	ParentKey string `protobuf:"bytes,2,opt,name=parent_key,json=parentKey,proto3" json:"parent_key,omitempty"`
 	// Order under the same parent, ascending.
 	Position int32 `protobuf:"varint,3,opt,name=position,proto3" json:"position,omitempty"`
-	// Language to name.
+	// Language to name; "tr" and "en" are always set (ADR-0050).
 	Labels        map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Status        CatalogStatus     `protobuf:"varint,5,opt,name=status,proto3,enum=tayfam.core.v1.CatalogStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -607,7 +607,7 @@ type CatalogBadge struct {
 	Scope BadgeScope `protobuf:"varint,2,opt,name=scope,proto3,enum=tayfam.core.v1.BadgeScope" json:"scope,omitempty"`
 	// Listing order, ascending.
 	Position int32 `protobuf:"varint,3,opt,name=position,proto3" json:"position,omitempty"`
-	// Language to name.
+	// Language to name; "tr" and "en" are always set (ADR-0050).
 	Labels map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Icon   string            `protobuf:"bytes,5,opt,name=icon,proto3" json:"icon,omitempty"`
 	// A retired badge is no longer earned; earned ones keep showing it.

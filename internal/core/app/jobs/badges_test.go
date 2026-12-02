@@ -43,13 +43,13 @@ func TestAwardChampionBadges(t *testing.T) {
 	e := setup(t)
 	for key, def := range map[string]string{"test_job_cup": `{"components":[{"kind":"celebration"}]}`, "test_job_plain": `{"components":[{"kind":"route"}]}`} {
 		e.seedAdmin(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 		e.seedAdmin(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 			SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 	}
 	// Only this badge: the seed's list (issue #260) is replaced.
 	_, err := e.admin.Exec(ctx, `DELETE FROM catalog_badges;
-		INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('champion', 'user', 1, '{"tr": "Şampiyon"}', 'crown', '{"kind": "champion"}')`)
+		INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('champion', 'user', 1, '{"tr": "Şampiyon", "en": "Şampiyon"}', 'crown', '{"kind": "champion"}')`)
 	must(t, err)
 	frozenWinner, openWinner, plainWinner := id.New(), id.New(), id.New()
 	e.celebrated(t, "test_job_cup", -component.FreezeAfter, frozenWinner)

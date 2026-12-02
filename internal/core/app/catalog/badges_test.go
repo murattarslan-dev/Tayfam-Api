@@ -16,9 +16,9 @@ import (
 const testBadges = `DELETE FROM catalog_badges;
 INSERT INTO catalog_badges (key, scope, position, labels, icon, rule, status) VALUES
 	('first_event', 'user', 1, '{"tr": "İlk etkinlik", "en": "First event"}', 'flag', '{"kind": "first"}', 'active'),
-	('ten_events', 'user', 2, '{"tr": "On etkinlik"}', 'medal', '{"kind": "threshold", "metric": "attended", "value": 10, "period": "all_time"}', 'active'),
-	('yearly_km', 'tayfa', 3, '{"tr": "Yılın yürüyüşçüleri"}', 'trophy', '{"kind": "threshold", "metric": "hike.distance", "value": 100, "period": "year"}', 'active'),
-	('old_champion', 'user', 4, '{"tr": "Eski şampiyon"}', 'crown', '{"kind": "champion"}', 'retired')`
+	('ten_events', 'user', 2, '{"tr": "On etkinlik", "en": "On etkinlik"}', 'medal', '{"kind": "threshold", "metric": "attended", "value": 10, "period": "all_time"}', 'active'),
+	('yearly_km', 'tayfa', 3, '{"tr": "Yılın yürüyüşçüleri", "en": "Yılın yürüyüşçüleri"}', 'trophy', '{"kind": "threshold", "metric": "hike.distance", "value": 100, "period": "year"}', 'active'),
+	('old_champion', 'user', 4, '{"tr": "Eski şampiyon", "en": "Eski şampiyon"}', 'crown', '{"kind": "champion"}', 'retired')`
 
 // Test types: a personal measure, a sensitive measure, and a type whose
 // attendance became sensitive in its second version.
@@ -45,12 +45,12 @@ func seedType(t *testing.T, admin *pgxpool.Pool, key string, defs ...string) {
 		t.Fatal(err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person'], $2, $3::jsonb)`, key, len(defs), defs[len(defs)-1]); err != nil {
+		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person'], $2, $3::jsonb)`, key, len(defs), defs[len(defs)-1]); err != nil {
 		t.Fatal(err)
 	}
 	for i, d := range defs {
 		if _, err := tx.Exec(ctx, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-			VALUES ($1, $2, '{"tr": "Test türü"}', 'event', ARRAY['in_person'], $3::jsonb)`, key, i+1, d); err != nil {
+			VALUES ($1, $2, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person'], $3::jsonb)`, key, i+1, d); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,7 +141,7 @@ func TestBadgesInCatalog(t *testing.T) {
 func TestTamperedBadgesAreNotServed(t *testing.T) {
 	for name, sql := range map[string]string{
 		"ilkte metrik":         `UPDATE catalog_badges SET rule = '{"kind": "first", "metric": "attended"}' WHERE key = 'first_event'`,
-		"bilinmeyen ad":        `UPDATE catalog_badges SET labels = '{"tr": "İlk\netkinlik"}' WHERE key = 'first_event'`,
+		"bilinmeyen ad":        `UPDATE catalog_badges SET labels = '{"tr": "İlk\netkinlik", "en": "İlk\netkinlik"}' WHERE key = 'first_event'`,
 		"kişide tayfa metriği": `UPDATE catalog_badges SET rule = '{"kind": "threshold", "metric": "events", "value": 10, "period": "all_time"}' WHERE key = 'ten_events'`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -238,12 +238,12 @@ func TestBadgeConstraints(t *testing.T) {
 	u := id.New()
 	exec(t, admin, `INSERT INTO user_badges (id, user_id, badge_key, period_key, earned_at) VALUES ($1, $2, 'first_event', 'all', now())`, id.New().PG(), u.PG())
 	for name, sql := range map[string]string{
-		"bozuk anahtar":        `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('Bad Key', 'user', 1, '{"tr": "x"}', 'medal', '{"kind": "first"}')`,
-		"bilinmeyen kapsam":    `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'team', 1, '{"tr": "x"}', 'medal', '{"kind": "first"}')`,
+		"bozuk anahtar":        `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('Bad Key', 'user', 1, '{"tr": "x", "en": "x"}', 'medal', '{"kind": "first"}')`,
+		"bilinmeyen kapsam":    `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'team', 1, '{"tr": "x", "en": "x"}', 'medal', '{"kind": "first"}')`,
 		"Türkçe adsız":         `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'user', 1, '{"en": "x"}', 'medal', '{"kind": "first"}')`,
-		"türsüz kural":         `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'user', 1, '{"tr": "x"}', 'medal', '{}')`,
-		"bilinmeyen kural":     `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'user', 1, '{"tr": "x"}', 'medal', '{"kind": "streak"}')`,
-		"tayfada şampiyon":     `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'tayfa', 1, '{"tr": "x"}', 'medal', '{"kind": "champion"}')`,
+		"türsüz kural":         `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'user', 1, '{"tr": "x", "en": "x"}', 'medal', '{}')`,
+		"bilinmeyen kural":     `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'user', 1, '{"tr": "x", "en": "x"}', 'medal', '{"kind": "streak"}')`,
+		"tayfada şampiyon":     `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES ('x_badge', 'tayfa', 1, '{"tr": "x", "en": "x"}', 'medal', '{"kind": "champion"}')`,
 		"bilinmeyen durum":     `UPDATE catalog_badges SET status = 'deleted' WHERE key = 'first_event'`,
 		"anahtar değişmez":     `UPDATE catalog_badges SET key = 'first_ever' WHERE key = 'ten_events'`,
 		"kapsam değişmez":      `UPDATE catalog_badges SET scope = 'tayfa' WHERE key = 'ten_events'`,
@@ -268,7 +268,7 @@ func TestBadgeConstraints(t *testing.T) {
 	}
 	// What may change: names, icon, order, the threshold's value and
 	// status.
-	exec(t, admin, `UPDATE catalog_badges SET labels = '{"tr": "Onluk"}', icon = 'star', position = 7, status = 'retired',
+	exec(t, admin, `UPDATE catalog_badges SET labels = '{"tr": "Onluk", "en": "Onluk"}', icon = 'star', position = 7, status = 'retired',
 		rule = '{"kind": "threshold", "metric": "attended", "value": 12, "period": "all_time"}' WHERE key = 'ten_events'`)
 	// A champion badge is earned once per event.
 	ev, tf := id.New(), id.New()

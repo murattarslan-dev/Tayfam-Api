@@ -138,7 +138,7 @@ func (e *env) exec(t *testing.T, sql string, args ...any) {
 func (e *env) addType(t *testing.T, k, def string) {
 	t.Helper()
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['games'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, k, def)
+		VALUES ($1, ARRAY['games'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, k, def)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, k)
 }
@@ -315,7 +315,7 @@ func TestGuestsOutsideComponent(t *testing.T) {
 	wantErr(t, "bileşensiz tür", err, apperr.ErrComponentNotFound)
 
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ($1, 2, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, gameType, gameV2)
+		VALUES ($1, 2, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, gameType, gameV2)
 	e.exec(t, `UPDATE catalog_event_types SET version = 2, definition = $2::jsonb WHERE key = $1`, gameType, gameV2)
 	newer := e.newEvent(t, tf, admin, gameType)
 	_, err = e.guests.Add(ctx, ref(admin, tf, newer.ID), guest.Input{Nickname: "Ali"})

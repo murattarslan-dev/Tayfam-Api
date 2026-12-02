@@ -45,8 +45,8 @@ func TestNewNeedsPool(t *testing.T) {
 // #242; 00038: the fishing log's fields, issue #243; 00040: the hike's
 // measures, issue #245; 00066: the full catalog, issue #260; 00068: the
 // Eğitim types' study tag fields, issue #333; 00070: the board game night's
-// pair presets, issue #343).
-const seedVersion = 8
+// pair presets, issue #343; 00075: English labels, issue #387).
+const seedVersion = 9
 
 // faz1Types are the seven Faz 1 types; their version 1 is today's
 // behaviour of Faz 1 (ADR-0025 §10 step 1).
@@ -218,8 +218,8 @@ func TestTypeVersion(t *testing.T) {
 	// A new version of the type (the seed's is 2): the old ones stay as
 	// they were, the catalog serves the new one.
 	exec(t, admin, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ('hike', 3, '{"tr": "Yürüyüş"}', 'hiking', ARRAY['in_person'], '{"components": [{"kind": "route"}]}')`)
-	exec(t, admin, `UPDATE catalog_event_types SET version = 3, labels = '{"tr": "Yürüyüş"}', modes = ARRAY['in_person'],
+		VALUES ('hike', 3, '{"tr": "Yürüyüş", "en": "Yürüyüş"}', 'hiking', ARRAY['in_person'], '{"components": [{"kind": "route"}]}')`)
+	exec(t, admin, `UPDATE catalog_event_types SET version = 3, labels = '{"tr": "Yürüyüş", "en": "Yürüyüş"}', modes = ARRAY['in_person'],
 		definition = '{"components": [{"kind": "route"}]}' WHERE key = 'hike'`)
 	exec(t, admin, `UPDATE catalog_meta SET catalog_version = catalog_version + 1`)
 	old, err := svc.TypeVersion(ctx, "hike", 1)
@@ -259,8 +259,8 @@ func TestTamperedCatalogIsNotServed(t *testing.T) {
 		"bilinmeyen anahtar":  `UPDATE catalog_event_types SET definition = '{"script": "x"}' WHERE key = 'general'`,
 		"bilinmeyen bileşen":  `UPDATE catalog_event_types SET definition = '{"components": [{"kind": "webview"}]}' WHERE key = 'general'`,
 		"para alanı":          `UPDATE catalog_event_types SET definition = '{"fields": [{"key": "stake", "kind": "money", "labels": {"tr": "Ortaya"}}]}' WHERE key = 'general'`,
-		"ad satır sonlu":      `UPDATE catalog_event_types SET labels = '{"tr": "Ge\nnel"}' WHERE key = 'general'`,
-		"ilgi alanı adı uzun": `UPDATE catalog_interests SET labels = jsonb_build_object('tr', repeat('a', 61)) WHERE key = 'general'`,
+		"ad satır sonlu":      `UPDATE catalog_event_types SET labels = '{"tr": "Ge\nnel", "en": "Ge\nnel"}' WHERE key = 'general'`,
+		"ilgi alanı adı uzun": `UPDATE catalog_interests SET labels = jsonb_build_object('tr', repeat('a', 61), 'en', 'General') WHERE key = 'general'`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, _, admin := setup(t)
@@ -307,7 +307,7 @@ func TestCatalogConstraints(t *testing.T) {
 	_, _, admin := setup(t)
 	for name, sql := range map[string]string{
 		"ikinci meta satırı":      `INSERT INTO catalog_meta (id, catalog_version) VALUES (false, 1)`,
-		"bozuk tür anahtarı":      `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition) VALUES ('Bad Key', ARRAY['general'], 1, '{"tr": "x"}', 'event', ARRAY['online'], 1, '{}')`,
+		"bozuk tür anahtarı":      `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition) VALUES ('Bad Key', ARRAY['general'], 1, '{"tr": "x", "en": "x"}', 'event', ARRAY['online'], 1, '{}')`,
 		"bilinmeyen ilgi alanı":   `UPDATE catalog_event_types SET interest_keys = ARRAY['nature', 'gambling'] WHERE key = 'hike'`,
 		"ilgi alanı yok":          `UPDATE catalog_event_types SET interest_keys = '{}' WHERE key = 'hike'`,
 		"dört ilgi alanı":         `UPDATE catalog_event_types SET interest_keys = ARRAY['nature', 'water', 'sports', 'games'] WHERE key = 'hike'`,
@@ -318,9 +318,17 @@ func TestCatalogConstraints(t *testing.T) {
 		"tanım dizi":              `UPDATE catalog_event_types SET definition = '[]' WHERE key = 'hike'`,
 		"Türkçe adsız":            `UPDATE catalog_event_types SET labels = '{"en": "Hike"}' WHERE key = 'hike'`,
 		"ilgi alanı Türkçe adsız": `UPDATE catalog_interests SET labels = '{}' WHERE key = 'nature'`,
-		"sürümü olmayan tür":      `UPDATE catalog_event_types SET version = 7 WHERE key = 'hike'`,
-		"sürümü silinen tür":      `DELETE FROM catalog_event_type_versions WHERE type_key = 'hike'`,
-		"kullanılan türü silme":   `DELETE FROM catalog_event_types WHERE key = 'hike'`,
+		// English is required in every stored label since 00075 (ADR-0050).
+		"İngilizce adsız":            `UPDATE catalog_event_types SET labels = '{"tr": "Doğa yürüyüşü"}' WHERE key = 'hike'`,
+		"İngilizce adı boş":          `UPDATE catalog_event_types SET labels = '{"tr": "Doğa yürüyüşü", "en": ""}' WHERE key = 'hike'`,
+		"sürüm İngilizce adsız":      `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition) VALUES ('hike', 99, '{"tr": "x"}', 'event', ARRAY['online'], '{}')`,
+		"ilgi alanı İngilizce adsız": `UPDATE catalog_interests SET labels = '{"tr": "Doğa"}' WHERE key = 'nature'`,
+		"rozet İngilizce adsız":      `UPDATE catalog_badges SET labels = '{"tr": "Şampiyon"}' WHERE key = 'championship'`,
+		"etiket İngilizce adsız":     `UPDATE catalog_study_tags SET labels = '{"tr": "Matematik"}' WHERE key = 'tyt_math'`,
+		"ön ayar İngilizce adsız":    `UPDATE catalog_score_presets SET labels = '{"tr": "Tavla"}' WHERE key = 'backgammon'`,
+		"sürümü olmayan tür":         `UPDATE catalog_event_types SET version = 7 WHERE key = 'hike'`,
+		"sürümü silinen tür":         `DELETE FROM catalog_event_type_versions WHERE type_key = 'hike'`,
+		"kullanılan türü silme":      `DELETE FROM catalog_event_types WHERE key = 'hike'`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := admin.Exec(ctx, sql); err == nil {

@@ -21,15 +21,15 @@ import (
 // poolStudyTags is test data only: the real list is the platform owner's
 // (issue #260). subject_old is retired, and so is topic_old.
 const poolStudyTags = `INSERT INTO catalog_study_tags (key, parent_key, position, labels, status) VALUES
-	('level_a', NULL, 1, '{"tr": "Düzey A"}', 'active'),
-	('level_a_other', 'level_a', 99, '{"tr": "Diğer"}', 'active'),
-	('subject_a', 'level_a', 1, '{"tr": "Ders A"}', 'active'),
-	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer"}', 'active'),
-	('topic_a', 'subject_a', 1, '{"tr": "Konu A"}', 'active'),
-	('topic_old', 'subject_a', 2, '{"tr": "Eski konu"}', 'retired'),
-	('subject_b', 'level_a', 2, '{"tr": "Ders B"}', 'active'),
-	('topic_b', 'subject_b', 1, '{"tr": "Konu B"}', 'active'),
-	('subject_old', 'level_a', 3, '{"tr": "Eski ders"}', 'retired')`
+	('level_a', NULL, 1, '{"tr": "Düzey A", "en": "Düzey A"}', 'active'),
+	('level_a_other', 'level_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active'),
+	('subject_a', 'level_a', 1, '{"tr": "Ders A", "en": "Ders A"}', 'active'),
+	('subject_a_other', 'subject_a', 99, '{"tr": "Diğer", "en": "Diğer"}', 'active'),
+	('topic_a', 'subject_a', 1, '{"tr": "Konu A", "en": "Konu A"}', 'active'),
+	('topic_old', 'subject_a', 2, '{"tr": "Eski konu", "en": "Eski konu"}', 'retired'),
+	('subject_b', 'level_a', 2, '{"tr": "Ders B", "en": "Ders B"}', 'active'),
+	('topic_b', 'subject_b', 1, '{"tr": "Konu B", "en": "Konu B"}', 'active'),
+	('subject_old', 'level_a', 3, '{"tr": "Eski ders", "en": "Eski ders"}', 'retired')`
 
 // setupPool is setup with the study tag list written as the platform would
 // (the catalog is read-only for the service).

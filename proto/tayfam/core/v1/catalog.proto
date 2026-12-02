@@ -46,7 +46,7 @@ message CatalogInterest {
   string key = 1;
   // Listing order, ascending.
   int32 position = 2;
-  // Language to name.
+  // Language to name; "tr" and "en" are always set (ADR-0050).
   map<string, string> labels = 3;
   string icon = 4;
   CatalogStatus status = 5;
@@ -61,7 +61,7 @@ message CatalogEventType {
   string key = 1;
   // One to three interests; the first is the main one.
   repeated string interest_keys = 2;
-  // Language to name.
+  // Language to name; "tr" and "en" are always set (ADR-0050).
   map<string, string> labels = 3;
   string icon = 4;
   // The modes an event of this type may have.
@@ -87,7 +87,7 @@ message CatalogStudyTag {
   string parent_key = 2;
   // Order under the same parent, ascending.
   int32 position = 3;
-  // Language to name.
+  // Language to name; "tr" and "en" are always set (ADR-0050).
   map<string, string> labels = 4;
   CatalogStatus status = 5;
 }
@@ -143,7 +143,7 @@ message CatalogBadge {
   BadgeScope scope = 2;
   // Listing order, ascending.
   int32 position = 3;
-  // Language to name.
+  // Language to name; "tr" and "en" are always set (ADR-0050).
   map<string, string> labels = 4;
   string icon = 5;
   // A retired badge is no longer earned; earned ones keep showing it.

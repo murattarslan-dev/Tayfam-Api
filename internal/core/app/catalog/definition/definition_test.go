@@ -693,3 +693,49 @@ func TestValidKey(t *testing.T) {
 		}
 	}
 }
+
+// ParseStrict asks every labels map for English as well as Turkish
+// (ADR-0050); Parse, used to read the stored catalog, does not.
+func TestParseStrictNeedsEnglish(t *testing.T) {
+	ok := `{
+	  "fields": [
+	    {"key": "level", "kind": "choice", "labels": {"tr": "Seviye", "en": "Level"},
+	     "options": ["a", "b"], "option_labels": {"a": {"tr": "A", "en": "A"}, "b": {"tr": "B", "en": "B"}}}
+	  ],
+	  "components": [
+	    {"kind": "route"},
+	    {"kind": "log", "key": "catches", "labels": {"tr": "Av günlüğü", "en": "Catch log"},
+	     "params": {"fields": [{"key": "species", "kind": "text", "labels": {"tr": "Tür", "en": "Species"}}]}}
+	  ]
+	}`
+	if _, err := ParseStrict([]byte(ok)); err != nil {
+		t.Fatalf("iki dilli tanım reddedildi: %v", err)
+	}
+	for name, c := range map[string]struct{ from, to, path string }{
+		"alan":         {`"labels": {"tr": "Seviye", "en": "Level"}`, `"labels": {"tr": "Seviye"}`, "fields[0].labels"},
+		"seçenek":      {`"b": {"tr": "B", "en": "B"}`, `"b": {"tr": "B"}`, "fields[0].option_labels.b"},
+		"bileşen":      {`"labels": {"tr": "Av günlüğü", "en": "Catch log"}`, `"labels": {"tr": "Av günlüğü"}`, "components[1].labels"},
+		"günlük alanı": {`"labels": {"tr": "Tür", "en": "Species"}`, `"labels": {"tr": "Tür", "de": "Art"}`, "components[1].params.fields[0].labels"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := []byte(strings.Replace(ok, c.from, c.to, 1))
+			if _, err := Parse(raw); err != nil {
+				t.Fatalf("okuma reddetti: %v", err)
+			}
+			_, err := ParseStrict(raw)
+			var de *Error
+			if !errors.As(err, &de) || de.Path != c.path || !strings.Contains(de.Reason, "İngilizce") {
+				t.Fatalf("hata = %v", err)
+			}
+		})
+	}
+	// Turkish stays required either way; an empty English is not a label.
+	for _, bad := range []string{
+		`{"fields": [{"key": "x", "kind": "text", "labels": {"en": "X"}}]}`,
+		`{"fields": [{"key": "x", "kind": "text", "labels": {"tr": "X", "en": ""}}]}`,
+	} {
+		if _, err := ParseStrict([]byte(bad)); err == nil {
+			t.Errorf("kabul edildi: %s", bad)
+		}
+	}
+}
