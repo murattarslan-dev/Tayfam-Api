@@ -7927,8 +7927,8 @@ paths:
         etkinliğin tür sürümü için
         `GET /v1/catalog/event-types/{key}/versions/{version}`.
 
-        `labels` platform sahibinin yazdığı içeriktir (dil → metin; `tr` her
-        zaman vardır) ve düz metin olarak gösterilir. `icon` istemcinin sabit
+        `labels` platform sahibinin yazdığı içeriktir (dil → metin; `tr` ve
+        `en` her zaman vardır, ADR-0050) ve düz metin olarak gösterilir. `icon` istemcinin sabit
         ikon setinden bir anahtardır; bilinmeyen anahtar için ilgi alanının
         ikonu, o da yoksa genel ikon gösterilir.
 
@@ -14602,7 +14602,7 @@ components:
       enum: [active, retired]
     CatalogLabels:
       type: object
-      description: "Dil → metin (`{\"tr\": \"Doğa\"}`). `tr` her zaman vardır; her metin 1–60 karakter, tek satır."
+      description: "Dil → metin (`{\"tr\": \"Doğa\", \"en\": \"Nature\"}`). `tr` ve `en` her zaman vardır (ADR-0050); istemci etkin dili, yoksa `tr`'yi gösterir. Her metin 1–60 karakter, tek satır."
       additionalProperties: { type: string }
     CatalogInterest:
       type: object

@@ -365,7 +365,7 @@ var getPages = []string{
 	"/", "/tayfalar", "/tayfalar?q=klasik", "/tayfalar/" + tayfaID, "/kullanicilar", "/kullanicilar/" + memberID,
 	"/sikayetler", "/sikayetler?tumu=1", "/sikayetler/" + reportID, "/sikayetler/" + dmReportID, "/sikayetler/" + chanReportID,
 	"/denetim", "/denetim?islem=tayfa.suspend&tur=tayfa&ilgili=" + tayfaID + "&baslangic=2026-11-01&bitis=2026-11-09",
-	"/kesfet", "/moderasyon",
+	"/kesfet", "/moderasyon", "/davranis",
 	"/katalog", "/katalog/tur", "/katalog/tur?anahtar=chess", "/katalog/ilgi-alani?anahtar=games", "/katalog/rozet?anahtar=first_event",
 	"/katalog/ders-konu?anahtar=lgs", "/katalog/on-ayar?anahtar=batak", "/katalog/rozet",
 }
@@ -391,13 +391,14 @@ func changes() map[string]url.Values {
 		"/sikayetler/" + reportID + "/karar":             r("karar", "kaldir"),
 		"/tayfalar/" + tayfaID + "/kesfet-onay":          r(),
 		"/tayfalar/" + tayfaID + "/kesfet-ret":           r(),
-		"/katalog/tur": r("islem", "kaydet", "anahtar", "chess", "surum", "1", "adlar", `{"tr": "Satranç"}`, "sira", "10",
+		"/katalog/tur": r("islem", "kaydet", "anahtar", "chess", "surum", "1", "ad_tr", "Satranç", "ad_en", "Chess", "sira", "10",
 			"ikon", "chess", "ilgi_alanlari", "games", "yuz_yuze", "1", "tanim", "{}", "durum", "active"),
 		"/katalog/alan-adi-ekle":                     r("alan_adi", "example.com"),
 		"/katalog/alan-adi-kaldir":                   r("alan_adi", "bit.ly"),
 		"/moderasyon/terim-ekle":                     r("terim", "portakal", "eslesme", "kelime", "kategori", "diger"),
 		"/moderasyon/terimler/" + termID + "/kaldir": r(),
 		"/moderasyon/isaretler/" + termID + "/karar": r("karar", "sorun-yok"),
+		"/davranis/isaretler/" + termID + "/karar":   r("karar", "sorun-yok"),
 	}
 }
 
@@ -689,6 +690,9 @@ func TestChangeNeedsRecentSignIn(t *testing.T) {
 		}
 		if strings.HasPrefix(path, "/moderasyon/") { // the term check's forms return to its page
 			page = "/moderasyon"
+		}
+		if strings.HasPrefix(path, "/davranis/") { // the behavior queue's form returns to it
+			page = "/davranis"
 		}
 		if path == "/katalog/tur" { // a catalog form returns to itself
 			page = "/katalog/tur?anahtar=chess"

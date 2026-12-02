@@ -98,7 +98,7 @@ func TestPublishDue(t *testing.T) {
 	}
 
 	// A catalog migration: a new interest, a retired one, the version up.
-	exec(t, admin, `INSERT INTO catalog_interests (key, position, labels, icon) VALUES ('dance', 90, '{"tr":"Dans"}', 'music_note')`)
+	exec(t, admin, `INSERT INTO catalog_interests (key, position, labels, icon) VALUES ('dance', 90, '{"tr":"Dans","en":"Dance"}', 'music_note')`)
 	exec(t, admin, `UPDATE catalog_interests SET status = 'retired' WHERE key = 'water'`)
 	exec(t, admin, `UPDATE catalog_meta SET catalog_version = catalog_version + 1`)
 	if !publishDue(t, app) {

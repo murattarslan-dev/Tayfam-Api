@@ -941,3 +941,35 @@ func TestOtherTayfasContent(t *testing.T) {
 		t.Fatal("başka tayfanın sorusuna etiket bağlandı")
 	}
 }
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a question or an
+// answer whose text matches a term is saved (never refused) with an open
+// flag in its tayfa; an edit flags only what changed.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	c := e.crew(t)
+	_, err := e.pool.Exec(ctx, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	must(t, err)
+	open := func(kind string, target id.ID) int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = $1 AND target_id = $2 AND tayfa_id = $3 AND status = 'open'`, kind, target.PG(), c.tayfa.PG())
+	}
+	q := e.ask(t, c, c.member, "Portakal nereden alınır?", "")
+	plain := e.ask(t, c, c.member, "Elma nereden alınır?", "")
+	a := e.answer(t, c, c.member2, plain, "Pazardan portakal al")
+	if open("question", q.ID) != 1 || open("question", plain.ID) != 0 || open("answer", a.ID) != 1 {
+		t.Fatalf("işaretler: %d %d %d", open("question", q.ID), open("question", plain.ID), open("answer", a.ID))
+	}
+	_, err = e.pool.Exec(ctx, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, q.ID.PG())
+	must(t, err)
+	_, err = e.svc.UpdateQuestion(ctx, c.member, c.tayfa, q.ID, UpdateQuestionInput{Fields: []string{FieldBody}, Body: "Ayrıntı"})
+	must(t, err)
+	if n := open("question", q.ID); n != 0 {
+		t.Fatalf("değişmeyen başlık yeniden işaretlendi: %d", n)
+	}
+	_, err = e.svc.UpdateQuestion(ctx, c.member, c.tayfa, q.ID, UpdateQuestionInput{Fields: []string{FieldBody}, Body: "Portakal suyu"})
+	must(t, err)
+	if n := open("question", q.ID); n != 1 {
+		t.Fatalf("yeni gövde işaretlenmedi: %d", n)
+	}
+}

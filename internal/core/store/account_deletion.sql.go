@@ -438,7 +438,7 @@ func (q *Queries) DeleteUserCelebrationWins(ctx context.Context, userID pgtype.U
 }
 
 const deleteUserEventPhotos = `-- name: DeleteUserEventPhotos :exec
-DELETE FROM event_photos WHERE uploader_id = $1
+DELETE FROM event_photos WHERE uploader_id = $1 AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id))
 `
 
 // Albüm fotoğrafları kişiseldir; kişiyle birlikte silinir, dosyaları
@@ -458,7 +458,7 @@ func (q *Queries) DeleteUserEventQuestionVotes(ctx context.Context, userID pgtyp
 }
 
 const deleteUserEventQuestions = `-- name: DeleteUserEventQuestions :exec
-DELETE FROM event_questions WHERE author_id = $1
+DELETE FROM event_questions WHERE author_id = $1 AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id))
 `
 
 // Etkinlik soruları ve oyları kişiye aittir (anonim olanlar dahil); kişiyle
@@ -487,7 +487,7 @@ func (q *Queries) DeleteUserEventVotes(ctx context.Context, userID pgtype.UUID) 
 }
 
 const deleteUserGarageVehicles = `-- name: DeleteUserGarageVehicles :exec
-DELETE FROM garage_vehicles WHERE owner_id = $1
+DELETE FROM garage_vehicles WHERE owner_id = $1 AND NOT legal_hold_blocks(id, NULL)
 `
 
 // Üye garajı (issue #272; ADR-0040 §4, KVKK): kişinin araçları ve
@@ -518,7 +518,7 @@ func (q *Queries) DeleteUserLibraryQueue(ctx context.Context, userID pgtype.UUID
 }
 
 const deleteUserLogEntries = `-- name: DeleteUserLogEntries :exec
-DELETE FROM event_log_entries WHERE user_id = $1
+DELETE FROM event_log_entries WHERE user_id = $1 AND NOT legal_hold_blocks(id, (SELECT e.tayfa_id FROM events e WHERE e.id = event_id))
 `
 
 // Günlük kayıtları (av kayıtları dahil) konum içerebilir; kişiyle birlikte
@@ -636,7 +636,10 @@ type ListMembershipsOfUserRow struct {
 	Status  string
 }
 
-// Hesap silme (identity'nin user.deleted olayı, ADR-0009). Hepsi
+// Hesap silme (identity'nin user.deleted olayı, ADR-0009). Kişiyle birlikte
+// kalıcı silinen içerikten açık yasal bekletmedeki (ya da tayfası
+// dondurulmuş) satırlar kalır (legal_hold_blocks, ADR-0049): yazar hesabını
+// silerek delili yok edemez. Hepsi
 // SetSystemJob('account_deletion') sonrası aynı transaction'da çalışır;
 // memberships ve audit_logs trigger'ları yalnızca bu sistem işine izin
 // verilen değişiklikleri kabul eder.

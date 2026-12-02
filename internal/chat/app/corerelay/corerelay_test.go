@@ -30,7 +30,32 @@ func TestRequest(t *testing.T) {
 			t.Errorf("%s: hata bekleniyordu", name)
 		}
 	}
-	if len(Types) != 1 || Types[0] != TypeMediaReleased {
+	if len(Types) != 2 || Types[0] != TypeMediaReleased || Types[1] != TypeRequestsCounted {
 		t.Fatalf("core'a giden türler: %v", Types)
+	}
+}
+
+// TestRequestsCountedRequest (T-15): the stored count becomes core's
+// request; a malformed payload is refused.
+func TestRequestsCountedRequest(t *testing.T) {
+	u := id.New()
+	start := time.Now().Add(-24 * time.Hour).UTC().Truncate(time.Second)
+	payload, _ := json.Marshal(requestsPayload{UserID: u.String(), LimitDays: 3, WindowStart: start})
+	req, err := Request(outbox.Event{ID: id.New(), Type: TypeRequestsCounted, Payload: payload, OccurredAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := req.GetRequestsCounted()
+	if r.GetUserId() != u.String() || r.GetLimitDays() != 3 || !r.GetWindowStart().AsTime().Equal(start) {
+		t.Fatalf("istek = %v", req)
+	}
+	for name, p := range map[string]string{
+		"kişi":    `{"user_id":"x","limit_days":3,"window_start":"2026-12-01T00:00:00Z"}`,
+		"sayı":    `{"user_id":"` + u.String() + `","limit_days":0,"window_start":"2026-12-01T00:00:00Z"}`,
+		"pencere": `{"user_id":"` + u.String() + `","limit_days":3}`,
+	} {
+		if _, err := Request(outbox.Event{ID: id.New(), Type: TypeRequestsCounted, Payload: []byte(p)}); err == nil {
+			t.Errorf("%s: hata bekleniyordu", name)
+		}
 	}
 }

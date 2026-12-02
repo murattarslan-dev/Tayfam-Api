@@ -27,6 +27,21 @@ var moderationCategories = map[string]corev1.ModerationCategory{
 	moderation.CategoryOther:    corev1.ModerationCategory_MODERATION_CATEGORY_OTHER,
 }
 
+var moderationTargetTypes = map[string]corev1.ModerationTargetType{
+	moderation.TargetTayfa:           corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAYFA,
+	moderation.TargetEvent:           corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT,
+	moderation.TargetQuestion:        corev1.ModerationTargetType_MODERATION_TARGET_TYPE_QUESTION,
+	moderation.TargetAnswer:          corev1.ModerationTargetType_MODERATION_TARGET_TYPE_ANSWER,
+	moderation.TargetLibraryItem:     corev1.ModerationTargetType_MODERATION_TARGET_TYPE_LIBRARY_ITEM,
+	moderation.TargetMaterial:        corev1.ModerationTargetType_MODERATION_TARGET_TYPE_MATERIAL,
+	moderation.TargetGarageVehicle:   corev1.ModerationTargetType_MODERATION_TARGET_TYPE_GARAGE_VEHICLE,
+	moderation.TargetEventGuest:      corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_GUEST,
+	moderation.TargetEventVoteOption: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_VOTE_OPTION,
+	moderation.TargetEventQuestion:   corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_QUESTION,
+	moderation.TargetDailyItem:       corev1.ModerationTargetType_MODERATION_TARGET_TYPE_DAILY_ITEM,
+	moderation.TargetHomeCountdown:   corev1.ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN,
+}
+
 var moderationDecisions = map[string]corev1.ModerationDecision{
 	admin.FlagCleared:  corev1.ModerationDecision_MODERATION_DECISION_CLEARED,
 	admin.FlagActioned: corev1.ModerationDecision_MODERATION_DECISION_ACTIONED,
@@ -95,15 +110,25 @@ func (s *AdminServer) ListModerationFlags(ctx context.Context, _ *corev1.ListMod
 	out := &corev1.ListModerationFlagsResponse{Flags: make([]*corev1.ModerationFlag, 0, len(flags))}
 	for _, f := range flags {
 		pb := &corev1.ModerationFlag{
-			FlagId: f.ID.String(), TayfaId: f.TayfaID.String(),
-			CreateTime: tsOrNil(f.CreatedAt), UpdateTime: tsOrNil(f.UpdatedAt),
+			FlagId: f.ID.String(), TargetType: moderationTargetTypes[f.TargetType], TargetId: f.TargetID.String(),
+			TargetDeleted: f.TargetDeleted,
+			CreateTime:    tsOrNil(f.CreatedAt), UpdateTime: tsOrNil(f.UpdatedAt),
 			TayfaName: f.TayfaName, TayfaDescription: f.TayfaDescription,
 			TayfaDeleted: f.TayfaDeleted, TayfaSuspended: f.TayfaSuspended,
 			EventTitle: f.EventTitle, EventDescription: f.EventDescription, EventDeleted: f.EventDeleted,
 			MatchedTerms: f.MatchedTerms,
 		}
+		if f.TayfaID != (id.ID{}) {
+			pb.TayfaId = f.TayfaID.String()
+		}
 		if f.EventID != (id.ID{}) {
 			pb.EventId = f.EventID.String()
+		}
+		if f.OwnerID != (id.ID{}) {
+			pb.UserId = f.OwnerID.String()
+		}
+		for _, t := range f.Texts {
+			pb.Texts = append(pb.Texts, &corev1.ModerationText{Field: t.Field, Text: t.Text})
 		}
 		for _, cat := range f.Categories {
 			pb.Categories = append(pb.Categories, moderationCategories[cat])

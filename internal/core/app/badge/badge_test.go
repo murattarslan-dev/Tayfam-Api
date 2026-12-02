@@ -28,15 +28,15 @@ var ctx = context.Background()
 // list (issue #260), so that only these badges are earned.
 const testBadges = `DELETE FROM catalog_badges;
 INSERT INTO catalog_badges (key, scope, position, labels, icon, rule, status) VALUES
-	('first_event', 'user', 1, '{"tr": "İlk etkinlik"}', 'flag', '{"kind": "first"}', 'active'),
-	('first_hike', 'user', 2, '{"tr": "İlk yürüyüş"}', 'hiking', '{"kind": "first", "event_type": "hike"}', 'active'),
-	('ten_events', 'user', 3, '{"tr": "On etkinlik"}', 'medal', '{"kind": "threshold", "metric": "attended", "value": 10, "period": "all_time"}', 'active'),
-	('yearly_hours', 'user', 4, '{"tr": "Yılın saatleri"}', 'clock', '{"kind": "threshold", "metric": "duration", "value": 600, "period": "year"}', 'active'),
-	('tayfa_fifty', 'tayfa', 5, '{"tr": "Elli etkinlik"}', 'trophy', '{"kind": "threshold", "metric": "events", "value": 50, "period": "year"}', 'active'),
-	('champion', 'user', 6, '{"tr": "Şampiyon"}', 'crown', '{"kind": "champion"}', 'active'),
-	('cup_champion', 'user', 7, '{"tr": "Kupa şampiyonu"}', 'cup', '{"kind": "champion", "event_type": "test_badge_cup"}', 'active'),
-	('race_champion', 'user', 8, '{"tr": "Yarış şampiyonu"}', 'cup', '{"kind": "champion", "event_type": "test_badge_race"}', 'active'),
-	('old_champion', 'user', 9, '{"tr": "Eski şampiyon"}', 'crown', '{"kind": "champion"}', 'retired')`
+	('first_event', 'user', 1, '{"tr": "İlk etkinlik", "en": "İlk etkinlik"}', 'flag', '{"kind": "first"}', 'active'),
+	('first_hike', 'user', 2, '{"tr": "İlk yürüyüş", "en": "İlk yürüyüş"}', 'hiking', '{"kind": "first", "event_type": "hike"}', 'active'),
+	('ten_events', 'user', 3, '{"tr": "On etkinlik", "en": "On etkinlik"}', 'medal', '{"kind": "threshold", "metric": "attended", "value": 10, "period": "all_time"}', 'active'),
+	('yearly_hours', 'user', 4, '{"tr": "Yılın saatleri", "en": "Yılın saatleri"}', 'clock', '{"kind": "threshold", "metric": "duration", "value": 600, "period": "year"}', 'active'),
+	('tayfa_fifty', 'tayfa', 5, '{"tr": "Elli etkinlik", "en": "Elli etkinlik"}', 'trophy', '{"kind": "threshold", "metric": "events", "value": 50, "period": "year"}', 'active'),
+	('champion', 'user', 6, '{"tr": "Şampiyon", "en": "Şampiyon"}', 'crown', '{"kind": "champion"}', 'active'),
+	('cup_champion', 'user', 7, '{"tr": "Kupa şampiyonu", "en": "Kupa şampiyonu"}', 'cup', '{"kind": "champion", "event_type": "test_badge_cup"}', 'active'),
+	('race_champion', 'user', 8, '{"tr": "Yarış şampiyonu", "en": "Yarış şampiyonu"}', 'cup', '{"kind": "champion", "event_type": "test_badge_race"}', 'active'),
+	('old_champion', 'user', 9, '{"tr": "Eski şampiyon", "en": "Eski şampiyon"}', 'crown', '{"kind": "champion"}', 'retired')`
 
 // Test types: cupType has a celebration with winners chosen by hand,
 // raceType too (another type), bloodType's attendance is sensitive.
@@ -70,7 +70,7 @@ func setup(t *testing.T) *env {
 	e := &env{pool: d.App, admin: d.Admin, tayfas: tayfas, now: time.Now().UTC().Truncate(time.Microsecond)}
 	for key, def := range map[string]string{cupType: plainDef, raceType: plainDef, bloodType: bloodDef} {
 		e.seed(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+			VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 		e.seed(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 			SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 	}
@@ -156,8 +156,8 @@ func TestProfileVisible(t *testing.T) {
 func TestUsable(t *testing.T) {
 	e := setup(t)
 	_, err := e.admin.Exec(ctx, `INSERT INTO catalog_badges (key, scope, position, labels, icon, rule) VALUES
-		('blood_first', 'user', 20, '{"tr": "x"}', 'drop', '{"kind": "first", "event_type": "test_badge_blood"}'),
-		('blood_units', 'tayfa', 21, '{"tr": "x"}', 'drop', '{"kind": "threshold", "metric": "test_badge_blood.attended", "value": 1, "period": "all_time"}')`)
+		('blood_first', 'user', 20, '{"tr": "x", "en": "x"}', 'drop', '{"kind": "first", "event_type": "test_badge_blood"}'),
+		('blood_units', 'tayfa', 21, '{"tr": "x", "en": "x"}', 'drop', '{"kind": "threshold", "metric": "test_badge_blood.attended", "value": 1, "period": "all_time"}')`)
 	must(t, err)
 	var got []string
 	for _, b := range e.usable(t) {

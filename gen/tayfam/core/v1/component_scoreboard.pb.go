@@ -120,7 +120,7 @@ func (x *ScoreRules) GetBestOf() int32 {
 type ScorePreset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	// Language code → name; "tr" is always set.
+	// Language code → name; "tr" and "en" are always set (ADR-0050).
 	Labels map[string]string `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Seat bounds of a table; 0 for none.
 	PlayersMin int32       `protobuf:"varint,3,opt,name=players_min,json=playersMin,proto3" json:"players_min,omitempty"`

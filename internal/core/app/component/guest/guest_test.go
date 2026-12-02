@@ -138,7 +138,7 @@ func (e *env) exec(t *testing.T, sql string, args ...any) {
 func (e *env) addType(t *testing.T, k, def string) {
 	t.Helper()
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['games'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, k, def)
+		VALUES ($1, ARRAY['games'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, k, def)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, k)
 }
@@ -315,7 +315,7 @@ func TestGuestsOutsideComponent(t *testing.T) {
 	wantErr(t, "bileşensiz tür", err, apperr.ErrComponentNotFound)
 
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ($1, 2, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, gameType, gameV2)
+		VALUES ($1, 2, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, gameType, gameV2)
 	e.exec(t, `UPDATE catalog_event_types SET version = 2, definition = $2::jsonb WHERE key = $1`, gameType, gameV2)
 	newer := e.newEvent(t, tf, admin, gameType)
 	_, err = e.guests.Add(ctx, ref(admin, tf, newer.ID), guest.Input{Nickname: "Ali"})
@@ -576,5 +576,23 @@ func TestGuestAccountDeletionAndExport(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM event_guest_players WHERE nickname = 'Onun Misafiri' AND created_by = $1`, moderator.PG()); n != 1 {
 		t.Errorf("diğer misafir %d", n)
+	}
+}
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"; ADR-0037 §6): a
+// nickname that matches a term is added (never refused) with an open flag
+// of its event and tayfa.
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, admin := e.newTayfa(t)
+	ev := e.newEvent(t, tf, admin, gameType)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	got, err := e.guests.Add(ctx, ref(admin, tf, ev.ID), guest.Input{Nickname: "Portakal Ali"})
+	must(t, err)
+	g := lastGuest(got)
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags
+		WHERE target_type = 'event_guest' AND target_id = $1 AND event_id = $2 AND tayfa_id = $3 AND status = 'open'`,
+		g.ID.PG(), ev.ID.PG(), tf.PG()); n != 1 {
+		t.Fatalf("takma ad işaretlenmedi: %d", n)
 	}
 }

@@ -147,7 +147,7 @@ func (e *env) exec(t *testing.T, sql string, args ...any) {
 func (e *env) addType(t *testing.T, key, def string) {
 	t.Helper()
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
+		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, key, def)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, key)
 }
@@ -707,7 +707,7 @@ func TestVoteOutsideTypeVersion(t *testing.T) {
 
 	// The type's next version drops the vote.
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
-		VALUES ($1, 2, '{"tr": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, optType, optV2)
+		VALUES ($1, 2, '{"tr": "Test türü", "en": "Test türü"}', 'event', ARRAY['in_person', 'online'], $2::jsonb)`, optType, optV2)
 	e.exec(t, `UPDATE catalog_event_types SET version = 2, definition = $2::jsonb WHERE key = $1`, optType, optV2)
 	newer := e.newEvent(t, tf, admin, optType)
 	if newer.TypeVersion != 2 {
@@ -833,4 +833,29 @@ func TestVotePermissions(t *testing.T) {
 	}
 	_, err = e.votes.Withdraw(ctx, ref(muted, tf, ev.ID, key))
 	wantErr(t, "susturulmuş geri alma", err, apperr.ErrMuted)
+}
+
+// TestTermCheck (issue #372, ADR-0047 "Ek: ikinci aşama"): a free option
+// that matches a term is added (never refused) with an open flag of its
+// event and tayfa; the event stays in Keşfet's reach (no event flag).
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	tf, organizer := e.newTayfa(t)
+	ev := e.newEvent(t, tf, organizer, freeType)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	got, err := e.votes.AddOption(ctx, ref(organizer, tf, ev.ID, "vote"), "Portakal Bahçesi")
+	must(t, err)
+	_, err = e.votes.AddOption(ctx, ref(organizer, tf, ev.ID, "vote"), "Suç ve Ceza")
+	must(t, err)
+	if len(got.Options) != 1 {
+		t.Fatalf("seçenekler: %+v", got.Options)
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags
+		WHERE target_type = 'event_vote_option' AND target_id = $1 AND event_id = $2 AND tayfa_id = $3 AND status = 'open'`,
+		got.Options[0].ID.PG(), ev.ID.PG(), tf.PG()); n != 1 {
+		t.Fatalf("seçenek işaretlenmedi: %d", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags`); n != 1 {
+		t.Fatalf("işaret sayısı: %d", n)
+	}
 }

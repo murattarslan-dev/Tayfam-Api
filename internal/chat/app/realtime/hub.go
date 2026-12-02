@@ -262,6 +262,24 @@ func (h *Hub) subscribe(m *Member, tayfa, channel id.ID, g uint64) error {
 func (h *Hub) unsubscribe(m *Member, tayfa, channel id.ID) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.unsubscribeLocked(m, tayfa, channel)
+}
+
+// cutSub removes a subscription and, if there was one, delivers e to m
+// under the same lock, so the frame is queued before anything that sees
+// the subscription gone: a subscribe the client sends meanwhile is
+// acknowledged after the frame, never followed by a stale one (issue T-47).
+func (h *Hub) cutSub(m *Member, tayfa, channel id.ID, e Event) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.unsubscribeLocked(m, tayfa, channel) {
+		return false
+	}
+	m.conn.Deliver(e)
+	return true
+}
+
+func (h *Hub) unsubscribeLocked(m *Member, tayfa, channel id.ID) bool {
 	if t, ok := m.subs[channel]; !ok || t != tayfa {
 		return false
 	}

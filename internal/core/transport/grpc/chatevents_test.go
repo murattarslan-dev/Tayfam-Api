@@ -16,17 +16,27 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	corev1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/chatevents"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/signals"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/auth"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/auth/satest"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
 
 type fakeChatEvents struct {
-	mu  sync.Mutex
-	got []chatevents.MediaReleased
+	mu       sync.Mutex
+	got      []chatevents.MediaReleased
+	requests []signals.Requests
+}
+
+func (f *fakeChatEvents) RequestsCounted(_ context.Context, r signals.Requests) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, r)
+	return nil
 }
 
 func (f *fakeChatEvents) MediaReleased(_ context.Context, e chatevents.MediaReleased) error {
@@ -128,9 +138,35 @@ func TestApplyChatEventAuthentication(t *testing.T) {
 		"olay yok":     {EventId: id.New().String()},
 		"dosya": {EventId: id.New().String(), Event: &corev1.ApplyChatEventRequest_MediaReleased{
 			MediaReleased: &corev1.ChatMediaReleased{UploadId: "x", MessageId: id.New().String()}}},
+		"istek kişisi": {EventId: id.New().String(), Event: &corev1.ApplyChatEventRequest_RequestsCounted{
+			RequestsCounted: &corev1.ChatRequestsCounted{UserId: "x", LimitDays: 3, WindowStart: timestamppb.Now()}}},
+		"istek sayısı": {EventId: id.New().String(), Event: &corev1.ApplyChatEventRequest_RequestsCounted{
+			RequestsCounted: &corev1.ChatRequestsCounted{UserId: id.New().String(), WindowStart: timestamppb.Now()}}},
+		"pencere": {EventId: id.New().String(), Event: &corev1.ApplyChatEventRequest_RequestsCounted{
+			RequestsCounted: &corev1.ChatRequestsCounted{UserId: id.New().String(), LimitDays: 3}}},
 	} {
 		if _, err := client.ApplyChatEvent(ctx, r); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// TestApplyRequestsCounted (T-15): chat's count reaches the app with the
+// user, the days and the window's start.
+func TestApplyRequestsCounted(t *testing.T) {
+	c := satest.New(t)
+	app := &fakeChatEvents{}
+	client, _ := chatEventConn(t, c, app)
+	ctx := auth.WithToken(context.Background(), c.ServiceToken(t, auth.ServiceAccount{Namespace: "tayfam-test", Name: "tayfam-chat"}, "core.tayfam.internal"))
+	u := id.New()
+	start := time.Now().Add(-24 * time.Hour).UTC().Truncate(time.Second)
+	if _, err := client.ApplyChatEvent(ctx, &corev1.ApplyChatEventRequest{EventId: id.New().String(), Event: &corev1.ApplyChatEventRequest_RequestsCounted{
+		RequestsCounted: &corev1.ChatRequestsCounted{UserId: u.String(), LimitDays: 3, WindowStart: timestamppb.New(start)}}}); err != nil {
+		t.Fatal(err)
+	}
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	if len(app.requests) != 1 || app.requests[0].User != u || app.requests[0].LimitDays != 3 || !app.requests[0].WindowStart.Equal(start) {
+		t.Fatalf("uygulamaya giden = %+v", app.requests)
 	}
 }

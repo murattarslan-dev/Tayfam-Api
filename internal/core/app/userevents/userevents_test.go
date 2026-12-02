@@ -831,3 +831,47 @@ func TestDeletedClearsReports(t *testing.T) {
 		t.Fatalf("şikâyetler silindi: %d", n)
 	}
 }
+
+// TestDeletedKeepsLegalHolds (issue #378, ADR-0049): deleting an account
+// does not destroy evidence under a legal hold. The held garage vehicle
+// and its photo stay (the unheld one goes), and the held report keeps the
+// person it is about, while the reporter's link is still cleared.
+func TestDeletedKeepsLegalHolds(t *testing.T) {
+	e := setup(t)
+	u, other := id.New(), id.New()
+	tf := e.tayfa(t, other)
+	must(t, e.svc.Apply(ctx, profile(id.New(), u, "Deniz")))
+	held, free, photo := id.New(), id.New(), id.New()
+	e.seed(t, `INSERT INTO garage_vehicles (id, owner_id, make, client_request_id, created_at, updated_at) VALUES
+		($1, $3, 'Ford', gen_random_uuid(), now(), now()), ($2, $3, 'Fiat', gen_random_uuid(), now(), now())`,
+		held.PG(), free.PG(), u.PG())
+	e.seed(t, `INSERT INTO uploads (id, user_id, purpose, status, r2_key, preview_type, preview_bytes, full_type, full_bytes,
+	    width, height, ready_at, attached_type, attached_id, attached_at, client_request_id)
+	    VALUES ($1, $2, 'garage_vehicle', 'ready', replace(gen_random_uuid()::text, '-', ''), 'image/webp', 100, 'image/jpeg', 1000,
+	    10, 10, now(), 'garage_vehicle', $3, now(), gen_random_uuid())`, photo.PG(), u.PG(), held.PG())
+	e.seed(t, `UPDATE garage_vehicles SET photo1_upload_id = $2 WHERE id = $1`, held.PG(), photo.PG())
+	heldReport, freeReport := id.New(), id.New()
+	e.seed(t, `INSERT INTO reports (id, tayfa_id, reporter_id, target_type, target_id, subject_user_id, reason) VALUES
+		($1, $3, $4, 'garage_vehicle', $5, $4, 'violence'), ($2, $3, $6, 'user', $4, $4, 'spam')`,
+		heldReport.PG(), freeReport.PG(), tf.PG(), u.PG(), held.PG(), other.PG())
+	e.seed(t, `INSERT INTO legal_holds (id, target_type, target_id, report_id, category, source, created_at, expires_at)
+		VALUES (gen_random_uuid(), 'garage_vehicle', $1, $2, 'violence', 'report', now(), now() + interval '1 year')`,
+		held.PG(), heldReport.PG())
+
+	must(t, e.svc.Apply(ctx, Event{ID: id.New(), User: u, Deleted: true}))
+	for what, c := range map[string]struct {
+		sql  string
+		arg  id.ID
+		want int
+	}{
+		"bekletmedeki araç kalır":             {`SELECT count(*) FROM garage_vehicles WHERE id = $1`, held, 1},
+		"bekletmede olmayan araç gider":       {`SELECT count(*) FROM garage_vehicles WHERE id = $1`, free, 0},
+		"bekletmedeki fotoğraf silinmez":      {`SELECT count(*) FROM uploads WHERE id = $1 AND status = 'ready'`, photo, 1},
+		"bekletmedeki şikâyetin kişisi kalır": {`SELECT count(*) FROM reports WHERE id = $1 AND subject_user_id IS NOT NULL AND reporter_id IS NULL`, heldReport, 1},
+		"diğer şikâyetin kişisi boşalır":      {`SELECT count(*) FROM reports WHERE id = $1 AND subject_user_id IS NULL`, freeReport, 1},
+	} {
+		if n := e.count(t, c.sql, c.arg.PG()); n != c.want {
+			t.Errorf("%s: %d", what, n)
+		}
+	}
+}

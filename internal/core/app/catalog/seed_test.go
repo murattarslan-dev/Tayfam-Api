@@ -314,3 +314,61 @@ func TestSeedCatalogData(t *testing.T) {
 		t.Fatal("düzey ders olarak seçildi")
 	}
 }
+
+// TestCatalogHasEnglish: the served catalog carries an English text next
+// to every Turkish one (issue #387, ADR-0050): interests, types and every
+// label inside their definitions, study tags and badges. The client shows
+// the active language, falling back to Turkish.
+func TestCatalogHasEnglish(t *testing.T) {
+	svc, _, _ := setup(t)
+	c, _, err := svc.Get(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	check := func(where string, l map[string]string) {
+		t.Helper()
+		n++
+		if l["tr"] == "" || l["en"] == "" {
+			t.Errorf("%s: %v", where, l)
+		}
+	}
+	fields := func(where string, fs []definition.Field) {
+		for _, f := range fs {
+			check(where+"."+f.Key, f.Labels)
+			for o, ol := range f.OptionLabels {
+				check(where+"."+f.Key+"."+o, ol)
+			}
+		}
+	}
+	for _, in := range c.Interests {
+		check("ilgi alanı "+in.Key, in.Labels)
+	}
+	for _, ty := range c.Types {
+		check("tür "+ty.Key, ty.Labels)
+		fields("tür "+ty.Key, ty.Parsed.Fields)
+		for _, comp := range ty.Parsed.Components {
+			if comp.Labels != nil {
+				check("tür "+ty.Key+" bileşen "+comp.Key, comp.Labels)
+			}
+			fields("tür "+ty.Key+" bileşen "+comp.Key, comp.LogFields)
+		}
+	}
+	for _, st := range c.StudyTags {
+		check("etiket "+st.Key, st.Labels)
+	}
+	for _, b := range c.Badges {
+		check("rozet "+b.Key, b.Labels)
+	}
+	if n < 500 {
+		t.Fatalf("yalnızca %d etiket denetlendi", n)
+	}
+	// An old type version is served with English too (no new version).
+	v1, err := svc.TypeVersion(ctx, "hike", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v1.Labels["en"] != "Hiking" {
+		t.Fatalf("eski sürüm = %v", v1.Labels)
+	}
+}

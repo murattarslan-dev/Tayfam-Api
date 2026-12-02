@@ -1,0 +1,92 @@
+{{define "holdNoticeForm"}}
+<details>
+  <summary>Yetkili makam kaydı ekle</summary>
+  <form class="stack" method="post" action="/delil/bekletmeler/{{.Hold.HoldId}}/kayit" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="tur-{{.Hold.HoldId}}">Kayıt</label>
+    <select id="tur-{{.Hold.HoldId}}" name="tur" required>
+      <option value="bildirim">Bildirim yapıldı</option>
+      <option value="talep">Resmi talep geldi</option>
+      <option value="teslim">Veri teslim edildi</option>
+    </select>
+    <label for="kurum-{{.Hold.HoldId}}">Kurum</label>
+    <select id="kurum-{{.Hold.HoldId}}" name="kurum" required>
+      <option value="112">112 (acil can tehlikesi)</option>
+      <option value="btk">BTK (İhbar Web / Alo 141)</option>
+      <option value="savcilik">Cumhuriyet Başsavcılığı</option>
+      <option value="emniyet">Emniyet</option>
+      <option value="jandarma">Jandarma</option>
+      <option value="mahkeme">Mahkeme</option>
+      <option value="diger-kurum">Diğer kurum</option>
+    </select>
+    <label for="tarih-{{.Hold.HoldId}}">Tarih</label>
+    <input type="date" id="tarih-{{.Hold.HoldId}}" name="tarih" required max="{{.Today}}">
+    <label for="basvuru-{{.Hold.HoldId}}">Başvuru / ihbar / dosya no (isteğe bağlı; kişi adı yazmayın)</label>
+    <input type="text" id="basvuru-{{.Hold.HoldId}}" name="basvuru" maxlength="100">
+    {{template "reason" (print "kayit-" .Hold.HoldId)}}
+    <button type="submit">Kaydet</button>
+  </form>
+</details>
+{{end}}
+{{define "holdCard"}}
+<div class="card">
+<h3>{{label .Hold.TargetType}}{{if .Hold.TayfaId}} · <a href="/tayfalar/{{.Hold.TayfaId}}">{{if .Hold.TayfaName}}{{.Hold.TayfaName}}{{else}}Tayfa{{end}}</a>{{end}}</h3>
+<dl class="meta">
+  <dt>Kategori</dt><dd><span class="tag danger">{{label .Hold.Category}}</span></dd>
+  <dt>Kaynak</dt><dd>{{label .Hold.Source}}</dd>
+  {{if .Hold.ReportId}}<dt>Şikâyet</dt><dd><a href="/sikayetler/{{.Hold.ReportId}}">Şikâyet ayrıntısı</a></dd>{{end}}
+  <dt>Hedef kimliği</dt><dd><code>{{.Hold.TargetId}}</code></dd>
+  <dt>Başladı</dt><dd>{{ts .Hold.CreateTime}}</dd>
+  {{if .Hold.EndTime}}
+  <dt>Bitti</dt><dd>{{ts .Hold.EndTime}} ({{label .Hold.End}})</dd>
+  {{else}}
+  <dt>Bitiş</dt><dd>{{ts .Hold.ExpireTime}}</dd>
+  {{end}}
+</dl>
+{{if .Hold.Notices}}
+<div class="table-wrap"><table>
+<thead><tr><th>Tarih</th><th>Kayıt</th><th>Kurum</th><th>Başvuru no</th></tr></thead>
+<tbody>
+{{range .Hold.Notices}}
+<tr><td>{{.OccurredOn}}</td><td>{{label .Kind}}</td><td>{{label .Authority}}</td><td>{{if .Reference}}{{.Reference}}{{else}}—{{end}}</td></tr>
+{{end}}
+</tbody>
+</table></div>
+{{end}}
+{{template "holdNoticeForm" .}}
+{{if not .Hold.EndTime}}
+<details>
+  <summary>Süreyi değiştir</summary>
+  <form class="stack" method="post" action="/delil/bekletmeler/{{.Hold.HoldId}}/uzat">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="gun-{{.Hold.HoldId}}">Bugünden itibaren gün (1–3650)</label>
+    <input type="number" id="gun-{{.Hold.HoldId}}" name="gun" required min="1" max="3650">
+    {{template "reason" (print "uzat-" .Hold.HoldId)}}
+    <button type="submit">Kaydet</button>
+  </form>
+</details>
+<details>
+  <summary>Bekletmeyi kaldır</summary>
+  <p class="hint">Kaldırılınca içerik normal silme kurallarına döner: silinmişse bir sonraki kalıcı silme turunda gider.</p>
+  <form class="stack" method="post" action="/delil/bekletmeler/{{.Hold.HoldId}}/kaldir">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{template "reason" (print "kaldir-" .Hold.HoldId)}}
+    <button type="submit" class="danger">Bekletmeyi kaldır</button>
+  </form>
+</details>
+{{end}}
+</div>
+{{end}}
+{{define "content"}}
+<h1>Delil dondurma</h1>
+<p class="hint">Açık bekletmedeki tayfa, içerik ya da şikâyet kaydı kalıcı silinmez: 30 günlük kalıcı silme, hesap silme ve dosya temizliği onu atlar. Bekletme içeriği gizlemez; gizlemek için şikâyet kararında "kaldır" seçin. Çocuk güvenliği ve şiddet şikâyetleri bekletmeyi kendiliğinden koyar. Yeni bekletme şikâyet ya da tayfa sayfasından konur. Gerekçe yalnızca denetim kaydına yazılır.</p>
+<p class="hint">Bildirim: acil can tehlikesi → 112; yasa dışı internet içeriği → BTK İhbar Web / Alo 141; somut suç ve kişi bilgisi → Cumhuriyet Başsavcılığı. Resmi talepte yalnızca istenen veri verilir; birebir mesajlar sunucuda olmadığı için verilemez.</p>
+{{template "reauth" .}}
+
+<h2>Açık bekletmeler</h2>
+{{range .Data.Active}}{{template "holdCard" .}}{{else}}<p>Açık bekletme yok.</p>{{end}}
+
+<h2>Biten bekletmeler</h2>
+<p class="hint">Biten bekletme ve kayıtları bitişten 1 yıl sonra silinir.</p>
+{{range .Data.Ended}}{{template "holdCard" .}}{{else}}<p>Biten bekletme yok.</p>{{end}}
+{{end}}

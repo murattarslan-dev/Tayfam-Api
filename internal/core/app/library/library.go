@@ -67,6 +67,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/library/lending"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/vocabulary"
@@ -279,10 +280,12 @@ func CleanNote(s string) (string, bool) {
 	return t, true
 }
 
-// checkTerms is the one place a library item meets the abuse term check
-// (ADR-0012). The term list and its check are not in core yet; when they
-// come, the name and the note are checked here and nowhere else.
-func checkTerms(...string) error { return nil }
+// checkTerms runs an item's name and note written now through the term
+// check (ADR-0012, ADR-0047 "Ek: ikinci aşama"). A match never refuses the
+// write.
+func checkTerms(ctx context.Context, sc *component.TayfaScope, item id.ID, texts ...string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Kind: moderation.TargetLibraryItem, ID: item}, sc.Now, texts...)
+}
 
 // clean checks an input for kind (the item's kind); the error names the
 // field.
@@ -301,9 +304,6 @@ func clean(kind string, in Input) (Input, error) {
 	note, ok := CleanNote(in.Note)
 	if !ok {
 		return Input{}, apperr.Validation(FieldNote)
-	}
-	if err := checkTerms(name, note); err != nil {
-		return Input{}, err
 	}
 	return Input{Kind: kind, Name: name, Note: note, PhotoUploadID: in.PhotoUploadID}, nil
 }
@@ -559,6 +559,9 @@ func (s *Service) Create(ctx context.Context, user, tayfa id.ID, in Input, clien
 		if err := q.CreateLibraryItem(ctx, p); err != nil {
 			return fmt.Errorf("kalem ekleme: %w", err)
 		}
+		if err := checkTerms(ctx, sc, item, c.Name, c.Note); err != nil {
+			return err
+		}
 		return sc.Audit(ctx, AuditItemCreated, txn.Target{Type: targetType, ID: item}, map[string]any{"kind": c.Kind})
 	})
 	if err != nil {
@@ -628,6 +631,9 @@ func (s *Service) Update(ctx context.Context, user, tayfa, item id.ID, in Input)
 		}
 		if n != 1 {
 			return apperr.ErrLibraryItemNotFound
+		}
+		if err := checkTerms(ctx, sc, item, moderation.Changed(r.Name, c.Name), moderation.Changed(r.Note.String, c.Note)); err != nil {
+			return err
 		}
 		return sc.Audit(ctx, AuditItemUpdated, txn.Target{Type: targetType, ID: item}, nil)
 	})

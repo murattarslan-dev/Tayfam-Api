@@ -196,6 +196,11 @@ tutulmalıdır.
   ayrı, erişimi kısıtlı ve süresi tanımlı bir depoda tutulur.
 - Yasal bekletmedeki içeriğin en uzun saklama süresi ve yetkili makama
   bildirim süreci hukukçuyla belirlenir.
+  **Güncelleme (2026-12-01, issue #378):** Hukukçu görüşmesi yapılmayacak;
+  bekletme ve yetkili makam kaydı [ADR-0049](0049-delil-dondurma.md)'da
+  (varsayılan 365 gün, yapılandırılabilir). Bekletme bu aşamada içeriği
+  gizlemez ve düzenlemeyi engellemez; chat'te ayrı bekletme yoktur (kanal
+  mesajı şikâyeti mesajın kopyasını tutar).
 
 ## Gerekçe
 

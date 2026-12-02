@@ -131,80 +131,87 @@ RETURNING id;
 -- ---------------------------------------------------------------------------
 -- 30 günlük kalıcı silme (v14 "Saklama süreleri", CLAUDE.md "Silme")
 --
+-- Açık yasal bekletmedeki satırlar, tayfası bütünüyle dondurulmuş içerik ve
+-- bekletmedeki bir içeriğin üst kaydı (soru, etkinlik) atlanır
+-- (legal_hold_blocks, ADR-0049).
+--
 -- Tayfa satırı silinince bağlı her şey foreign key'lerle (ON DELETE CASCADE)
 -- gider; memberships ve audit_logs trigger'ları tayfa satırı artık yokken
 -- silmeye izin verir (00001). Katılım geçmişi (user_activity_records) SET
 -- NULL ile kalır. İçerik tabloları parti parti silinir.
 -- ---------------------------------------------------------------------------
 
+-- Açık yasal bekletmesi olan tayfa (ya da içinde bekletmedeki bir şey
+-- olan tayfa) kalıcı silinmez (ADR-0049): cascade bekletmedekini de
+-- götürürdü.
 -- name: ListPurgeableTayfas :many
 SELECT id FROM tayfas
-WHERE deleted_at <= @deleted_before
+WHERE deleted_at <= @deleted_before AND NOT legal_hold_blocks(id, id)
 ORDER BY deleted_at, id
 LIMIT @n
 FOR UPDATE SKIP LOCKED;
 
 -- name: PurgeTayfa :execrows
-DELETE FROM tayfas WHERE id = @id AND deleted_at <= @deleted_before;
+DELETE FROM tayfas WHERE id = @id AND deleted_at <= @deleted_before AND NOT legal_hold_blocks(id, id);
 
 -- name: PurgeAnnouncements :execrows
 DELETE FROM announcements WHERE id IN (
-  SELECT x.id FROM announcements x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM announcements x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Cevapları, oyları ve etiket bağları cascade ile gider.
 -- name: PurgeQuestions :execrows
 DELETE FROM questions WHERE id IN (
-  SELECT x.id FROM questions x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM questions x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- name: PurgeAnswers :execrows
 DELETE FROM answers WHERE id IN (
-  SELECT x.id FROM answers x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM answers x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Seçenekleri cascade ile gider (oyları soft delete'te silinmiştir).
 -- name: PurgePolls :execrows
 DELETE FROM polls WHERE id IN (
-  SELECT x.id FROM polls x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM polls x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Günlük kaydı (issue #243); fotoğrafı uploads_release_ref ile silme
 -- kuyruğuna girer.
 -- name: PurgeLogEntries :execrows
 DELETE FROM event_log_entries WHERE id IN (
-  SELECT x.id FROM event_log_entries x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM event_log_entries x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Etkinlik sorusu (issue #256); oyları cascade ile gider.
 -- name: PurgeEventQuestions :execrows
 DELETE FROM event_questions WHERE id IN (
-  SELECT x.id FROM event_questions x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM event_questions x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Günün içeriği (issue #269).
 -- name: PurgeDailyItems :execrows
 DELETE FROM tayfa_daily_items WHERE id IN (
-  SELECT x.id FROM tayfa_daily_items x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM tayfa_daily_items x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Materyal kütüphanesi (issue #261).
 -- name: PurgeMaterials :execrows
 DELETE FROM materials WHERE id IN (
-  SELECT x.id FROM materials x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM materials x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Üye garajı (issue #272): fotoğraflar silme kuyruğuna girer, etkinlik
 -- kayıtlarındaki garaj bağı boşalır.
 -- name: PurgeGarageVehicles :execrows
 DELETE FROM garage_vehicles WHERE id IN (
-  SELECT x.id FROM garage_vehicles x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM garage_vehicles x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, NULL)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Albüm fotoğrafı; dosyası uploads_release_ref ile silme kuyruğuna girer.
 -- name: PurgeEventPhotos :execrows
 DELETE FROM event_photos WHERE id IN (
-  SELECT x.id FROM event_photos x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM event_photos x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, (SELECT e.tayfa_id FROM events e WHERE e.id = x.event_id))
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- Etkinlik soft delete'i bugün yok; kolon olduğu için iş hazırdır. Katılım,
@@ -212,7 +219,7 @@ DELETE FROM event_photos WHERE id IN (
 -- SET NULL ile.
 -- name: PurgeEvents :execrows
 DELETE FROM events WHERE id IN (
-  SELECT x.id FROM events x WHERE x.deleted_at <= @deleted_before
+  SELECT x.id FROM events x WHERE x.deleted_at <= @deleted_before AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.deleted_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);
 
 -- ---------------------------------------------------------------------------
@@ -315,4 +322,5 @@ DELETE FROM library_items WHERE id IN (
   SELECT x.id FROM library_items x
   WHERE x.status = 'withdrawn' AND x.withdrawn_at <= @withdrawn_before
     AND NOT EXISTS (SELECT 1 FROM library_loans l WHERE l.item_id = x.id)
+    AND NOT legal_hold_blocks(x.id, x.tayfa_id)
   ORDER BY x.withdrawn_at, x.id LIMIT @n FOR UPDATE SKIP LOCKED);

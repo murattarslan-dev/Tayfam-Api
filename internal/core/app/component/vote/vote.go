@@ -61,6 +61,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/catalog/definition"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
 )
@@ -213,10 +214,11 @@ func CleanLabel(s string) (string, bool) {
 // normalized is a label's uniqueness key: Turkish lower case.
 func normalized(label string) string { return strings.ToLowerSpecial(unicode.TurkishCase, label) }
 
-// checkTerms is the one place a free option meets the abuse term check
-// (ADR-0012). The term list and its check are not in core yet; when they
-// come, an option is checked here and nowhere else.
-func checkTerms(string) error { return nil }
+// checkTerms runs a free option through the term check (ADR-0012, ADR-0047 "Ek:
+// ikinci aşama"). A match never refuses the write.
+func checkTerms(ctx context.Context, sc *component.Scope, target id.ID, text string) error {
+	return moderation.Check(ctx, sc.Q(), moderation.Target{Tayfa: sc.Tayfa, Event: sc.Event, Kind: moderation.TargetEventVoteOption, ID: target}, sc.Now, text)
+}
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -560,9 +562,6 @@ func (s *Service) AddOption(ctx context.Context, ref component.Ref, label string
 	if !ok {
 		return Vote{}, apperr.Validation("label")
 	}
-	if err := checkTerms(clean); err != nil {
-		return Vote{}, err
-	}
 	var out Vote
 	err := s.fw.Change(ctx, ref, Kind, component.ByManager(), func(sc *component.Scope) error {
 		if err := openFree(ctx, sc); err != nil {
@@ -595,6 +594,9 @@ func (s *Service) AddOption(ctx context.Context, ref component.Ref, label string
 			Position: pos, CreatedBy: sc.User.PG(), CreatedAt: ts(sc.Now),
 		}); err != nil {
 			return fmt.Errorf("oylama seçeneği: %w", err)
+		}
+		if err := checkTerms(ctx, sc, option, clean); err != nil {
+			return err
 		}
 		sc.Changed()
 		if err := sc.Audit(ctx, AuditOptionAdded, map[string]any{"option_id": option.String()}); err != nil {

@@ -53,6 +53,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/component"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/media"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -196,11 +197,13 @@ func CleanText(s string, max int) (string, bool) {
 	return t, true
 }
 
-// checkTerms is the one place a garage vehicle meets the abuse term check
-// (ADR-0012; ADR-0040 ortak kurallar: "serbest metin kötüye kullanım
-// filtresinden geçer"). The term list and its check are not in core yet;
-// when they come, the texts are checked here and nowhere else.
-func checkTerms(...string) error { return nil }
+// checkTerms runs a vehicle's texts written now through the term check
+// (ADR-0012, ADR-0047 "Ek: ikinci aşama"; ADR-0040 ortak kurallar: "serbest
+// metin kötüye kullanım filtresinden geçer"). A vehicle is a person's, not a
+// tayfa's: its flag has no tayfa. A match never refuses the write.
+func checkTerms(ctx context.Context, q *store.Queries, vehicle id.ID, now time.Time, texts ...string) error {
+	return moderation.Check(ctx, q, moderation.Target{Kind: moderation.TargetGarageVehicle, ID: vehicle}, now, texts...)
+}
 
 // cleanPhotos checks photos: 0–MaxPhotos, no repeats; the order is kept.
 func cleanPhotos(photos []id.ID) ([]id.ID, error) {
@@ -245,9 +248,6 @@ func clean(in Input, now time.Time) (Input, error) {
 		return Input{}, err
 	}
 	out.Photos = photos
-	if err := checkTerms(out.Make, out.Model, out.Color, out.Note); err != nil {
-		return Input{}, err
-	}
 	return out, nil
 }
 
@@ -408,6 +408,9 @@ func (s *Service) Create(ctx context.Context, user id.ID, in Input, clientReques
 		}); err != nil {
 			return fmt.Errorf("garaj aracı ekleme: %w", err)
 		}
+		if err := checkTerms(ctx, q, vehicle, now, c.Make, c.Model, c.Color, c.Note); err != nil {
+			return err
+		}
 		out, err = one(ctx, q, user, vehicle)
 		return err
 	})
@@ -449,6 +452,10 @@ func (s *Service) Update(ctx context.Context, user, vehicle id.ID, in Input) (Ve
 		}
 		if n != 1 {
 			return apperr.ErrGarageVehicleNotFound
+		}
+		if err := checkTerms(ctx, q, vehicle, now, moderation.Changed(r.Make, c.Make), moderation.Changed(r.Model.String, c.Model),
+			moderation.Changed(r.Color.String, c.Color), moderation.Changed(r.Note.String, c.Note)); err != nil {
+			return err
 		}
 		out, err = one(ctx, q, user, vehicle)
 		return err
