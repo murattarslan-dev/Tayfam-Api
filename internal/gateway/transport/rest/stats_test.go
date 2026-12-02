@@ -63,7 +63,7 @@ func TestTayfaStatsRoute(t *testing.T) {
 	if len(v.OwnContributions) != 1 || v.OwnContributions[0] != (tayfaStatJSON{MetricKey: "hike.distance", Source: "measure", Value: 12.5, EventCount: 2}) {
 		t.Fatalf("kendi katkıları: %+v", v.OwnContributions)
 	}
-	if body := w.Body.String(); !strings.Contains(body, `"contributions":[]`) || strings.Contains(body, userID) || strings.Contains(body, "user_id") {
+	if body := w.Body.String(); strings.Contains(body, `"contributions"`) || strings.Contains(body, userID) || strings.Contains(body, "user_id") {
 		t.Fatalf("başkasının katkısı yanıtta: %s", body)
 	}
 
@@ -75,7 +75,7 @@ func TestTayfaStatsRoute(t *testing.T) {
 	}
 	if body := w.Body.String(); strings.Contains(body, `"year"`) || strings.Contains(body, "computed_at") ||
 		!strings.Contains(body, `"years":[]`) || !strings.Contains(body, `"totals":[]`) || !strings.Contains(body, `"own_contributions":[]`) ||
-		!strings.Contains(body, `"contributions":[]`) {
+		strings.Contains(body, `"contributions"`) {
 		t.Fatalf("boş yanıt: %s", body)
 	}
 
