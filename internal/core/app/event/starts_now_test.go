@@ -27,6 +27,18 @@ func nowClock() *clock {
 	return &clock{t: time.Now().UTC().Truncate(time.Microsecond)}
 }
 
+// istanbulClock is a settable clock at hour:minute of today's Europe/Istanbul
+// date: a fixed time of day, so that the daily now limits (counted per
+// Istanbul day, ADR-0038 §4) do not depend on when the test runs, while the
+// instant stays near the database's now().
+func istanbulClock(t *testing.T, hour, minute int) *clock {
+	t.Helper()
+	loc, err := time.LoadLocation("Europe/Istanbul")
+	must(t, err)
+	y, m, d := time.Now().In(loc).Date()
+	return &clock{t: time.Date(y, m, d, hour, minute, 0, 0, loc).UTC()}
+}
+
 // The start is the server's now and the end 12 hours later; the client's
 // clock is never used, so no time may be sent.
 func TestStartsNowCreate(t *testing.T) {
