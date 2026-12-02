@@ -15,6 +15,9 @@ import (
 func TestStudyTagFieldsMigration(t *testing.T) {
 	pool, _ := setup(t)
 	admin := adminOf(t, pool)
+	// The catalog as this migration's tests know it: before 00075, whose
+	// CHECKs refuse the Turkish-only labels these Ups write.
+	withoutEnglishLabels(t, admin)
 	ctx := context.Background()
 	up, down := migrationParts(t, coredb.Migrations(), "00068_study_tag_fields.sql")
 	exec := func(sql string) error {

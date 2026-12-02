@@ -19,6 +19,9 @@ import (
 func TestScoreboardPairsMigration(t *testing.T) {
 	pool, _ := setup(t)
 	admin := adminOf(t, pool)
+	// The catalog as this migration's tests know it: before 00075, whose
+	// CHECKs refuse the Turkish-only labels these Ups write.
+	withoutEnglishLabels(t, admin)
 	ctx := context.Background()
 	up, down := migrationParts(t, coredb.Migrations(), "00070_scoreboard_pairs.sql")
 	exec := func(sql string, args ...any) error {

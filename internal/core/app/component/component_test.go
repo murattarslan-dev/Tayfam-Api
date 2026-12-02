@@ -207,7 +207,7 @@ func setup(t *testing.T) *env {
 	// The catalog is read-only for the service: the test type is written
 	// as the platform would (migration, later the panel).
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test turnuvası"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, testType, testDefinition)
+		VALUES ($1, ARRAY['general'], 9000, '{"tr": "Test turnuvası", "en": "Test turnuvası"}', 'event', ARRAY['in_person', 'online'], 1, $2::jsonb)`, testType, testDefinition)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = $1`, testType)
 	// One notes table serves the three kinds in these tests; a real
@@ -495,7 +495,7 @@ func TestComponentResolution(t *testing.T) {
 	// A type without components has none to reach ("Genel" has an optional
 	// toolbox since issue #260).
 	e.exec(t, `INSERT INTO catalog_event_types (key, interest_keys, position, labels, icon, modes, version, definition)
-		VALUES ('test_bare', ARRAY['general'], 9000, '{"tr": "Bileşensiz"}', 'event', ARRAY['in_person', 'online'], 1, '{}')`)
+		VALUES ('test_bare', ARRAY['general'], 9000, '{"tr": "Bileşensiz", "en": "Bileşensiz"}', 'event', ARRAY['in_person', 'online'], 1, '{}')`)
 	e.exec(t, `INSERT INTO catalog_event_type_versions (type_key, version, labels, icon, modes, definition)
 		SELECT key, version, labels, icon, modes, definition FROM catalog_event_types WHERE key = 'test_bare'`)
 	plain, err := e.events.Create(ctx, admin, tf, event.Input{

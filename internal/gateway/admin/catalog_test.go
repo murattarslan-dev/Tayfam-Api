@@ -25,26 +25,26 @@ func (f *fakeCore) GetCatalogAdmin(ctx context.Context, _ *corev1.GetCatalogAdmi
 	return &corev1.GetCatalogAdminResponse{
 		CatalogVersion: 7,
 		Interests: []*corev1.CatalogInterest{
-			{Key: "games", Position: 50, Labels: map[string]string{"tr": "Oyun"}, Icon: "casino", Status: active, DefaultWidgets: []string{"stats"}},
-			{Key: "old_games", Position: 60, Labels: map[string]string{"tr": f.tayfaName}, Icon: "casino", Status: retired},
+			{Key: "games", Position: 50, Labels: map[string]string{"tr": "Oyun", "en": "Games"}, Icon: "casino", Status: active, DefaultWidgets: []string{"stats"}},
+			{Key: "old_games", Position: 60, Labels: map[string]string{"tr": f.tayfaName, "en": f.tayfaName}, Icon: "casino", Status: retired},
 		},
 		EventTypes: []*corev1.AdminCatalogEventType{{
-			Type: &corev1.CatalogEventType{Key: "chess", InterestKeys: []string{"games"}, Labels: map[string]string{"tr": "Satranç"},
+			Type: &corev1.CatalogEventType{Key: "chess", InterestKeys: []string{"games"}, Labels: map[string]string{"tr": "Satranç", "en": "Chess"},
 				Icon: "chess", Modes: []corev1.EventMode{corev1.EventMode_EVENT_MODE_IN_PERSON, corev1.EventMode_EVENT_MODE_ONLINE},
 				Status: active, Version: 3, Definition: `{"components":[{"kind":"draw"},{"kind":"timer"}]}`},
 			Position: 530, MinClientVersion: "0.3.0",
 		}},
 		Badges: []*corev1.CatalogBadge{{
-			Key: "first_event", Scope: corev1.BadgeScope_BADGE_SCOPE_USER, Labels: map[string]string{"tr": "İlk etkinlik"}, Icon: "stars",
+			Key: "first_event", Scope: corev1.BadgeScope_BADGE_SCOPE_USER, Labels: map[string]string{"tr": "İlk etkinlik", "en": "First event"}, Icon: "stars",
 			Status: active, Rule: &corev1.CatalogBadgeRule{Kind: corev1.BadgeRuleKind_BADGE_RULE_KIND_FIRST},
 		}},
 		StudyTags: []*corev1.CatalogStudyTag{
-			{Key: "lgs", Labels: map[string]string{"tr": "LGS"}, Status: active},
-			{Key: "lgs_math", ParentKey: "lgs", Labels: map[string]string{"tr": "Matematik"}, Status: active},
-			{Key: "lgs_other", ParentKey: "lgs", Position: 999, Labels: map[string]string{"tr": "Diğer"}, Status: active},
+			{Key: "lgs", Labels: map[string]string{"tr": "LGS", "en": "LGS"}, Status: active},
+			{Key: "lgs_math", ParentKey: "lgs", Labels: map[string]string{"tr": "Matematik", "en": "Mathematics"}, Status: active},
+			{Key: "lgs_other", ParentKey: "lgs", Position: 999, Labels: map[string]string{"tr": "Diğer", "en": "Other"}, Status: active},
 		},
 		ScorePresets: []*corev1.AdminCatalogScorePreset{
-			{Key: "batak", Position: 1, Labels: map[string]string{"tr": "Batak"}, Params: `{"side":"player"}`, Status: active},
+			{Key: "batak", Position: 1, Labels: map[string]string{"tr": "Batak", "en": "Batak"}, Params: `{"side":"player"}`, Status: active},
 		},
 		BlockedDomains: []*corev1.AdminBlockedDomain{{Domain: "bit.ly", CreateTime: timestamppb.Now(), Initial: true}},
 	}, f.err["GetCatalogAdmin"]
@@ -126,7 +126,7 @@ func problemErr(field, problem string) error {
 // typeForm is a valid event type form for chess.
 func typeForm(action string) url.Values {
 	return url.Values{
-		"islem": {action}, "anahtar": {"chess"}, "surum": {"3"}, "adlar": {`{"tr": "Satranç", "en": "Chess"}`}, "sira": {"530"},
+		"islem": {action}, "anahtar": {"chess"}, "surum": {"3"}, "ad_tr": {"Satranç"}, "ad_en": {"Chess"}, "sira": {"530"},
 		"ikon": {"chess"}, "ilgi_alanlari": {"games, learning"}, "yuz_yuze": {"1"}, "online": {"1"},
 		"tanim": {`{"components": [{"kind": "draw"}]}`}, "durum": {"active"},
 	}
@@ -135,7 +135,8 @@ func typeForm(action string) url.Values {
 func TestCatalogPage(t *testing.T) {
 	e := setup(t)
 	body := e.do(e.page("/katalog")).Body.String()
-	for _, want := range []string{"Katalog sürümü 7", `href="/katalog/tur?anahtar=chess"`, "Satranç", "Emekli", "LGS", "Matematik",
+	for _, want := range []string{"Katalog sürümü 7", `href="/katalog/tur?anahtar=chess"`, "Satranç", "Chess", "Emekli", "LGS", "Matematik",
+		"Mathematics", "Games", "First event", "<th>Ad (en)</th>",
 		`href="/katalog/on-ayar?anahtar=batak"`, "bit.ly", "Başlangıç listesi", `action="/katalog/alan-adi-ekle"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("katalog sayfasında %q yok", want)
@@ -147,7 +148,7 @@ func TestCatalogPage(t *testing.T) {
 	}
 	// The edit form shows the stored values.
 	form := e.do(e.page("/katalog/tur?anahtar=chess")).Body.String()
-	for _, want := range []string{`name="surum" value="3"`, `value="games"`, "&#34;kind&#34;: &#34;draw&#34;", `name="anahtar" value="chess" readonly`} {
+	for _, want := range []string{`name="surum" value="3"`, `value="games"`, `name="ad_tr" value="Satranç"`, `name="ad_en" value="Chess"`, "&#34;kind&#34;: &#34;draw&#34;", `name="anahtar" value="chess" readonly`} {
 		if !strings.Contains(form, want) {
 			t.Errorf("tür formunda %q yok", want)
 		}
@@ -168,7 +169,7 @@ func TestCatalogPreview(t *testing.T) {
 	e.core.check = &corev1.CatalogCheck{
 		MinClientVersion: "0.4.0", Version: 4, NewVersion: true,
 		Components: []*corev1.CatalogPreviewComponent{{Kind: "draw", Key: "draw", DefaultOn: true, MinClientVersion: "0.4.0"}},
-		Fields:     []*corev1.CatalogPreviewField{{Key: "tempo", Kind: "choice", Labels: map[string]string{"tr": "Tempo"}}},
+		Fields:     []*corev1.CatalogPreviewField{{Key: "tempo", Kind: "choice", Labels: map[string]string{"tr": "Tempo", "en": "Time control"}}},
 	}
 	versions, err := clientversion.NewPolicy(map[clientversion.Platform]clientversion.RawRange{clientversion.Android: {Min: "0.3.0"}})
 	if err != nil {
@@ -186,7 +187,7 @@ func TestCatalogPreview(t *testing.T) {
 		t.Fatalf("istek = %v", e.core.catalogReq)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"Önizleme", "yeni sürüm: 4", "Tempo", "draw", "android (en düşük desteklenen 0.3.0)", "ios (en düşük sürüm ayarlı değil)"} {
+	for _, want := range []string{"Önizleme", "yeni sürüm: 4", "Tempo", "Time control", "draw", "android (en düşük desteklenen 0.3.0)", "ios (en düşük sürüm ayarlı değil)"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("önizlemede %q yok", want)
 		}
@@ -242,8 +243,9 @@ func TestCatalogSave(t *testing.T) {
 
 	// A field the page cannot read never reaches core.
 	for name, mod := range map[string]func(url.Values){
-		"bozuk adlar": func(v url.Values) { v.Set("adlar", "Satranç") },
-		"bozuk sıra":  func(v url.Values) { v.Set("sira", "on") },
+		"İngilizce adsız": func(v url.Values) { v.Del("ad_en") },
+		"Türkçe adı boş":  func(v url.Values) { v.Set("ad_tr", "  ") },
+		"bozuk sıra":      func(v url.Values) { v.Set("sira", "on") },
 	} {
 		e.resetCalls()
 		x := cloneValues(v)
@@ -257,7 +259,7 @@ func TestCatalogSave(t *testing.T) {
 // TestCatalogForms: every kind's form becomes its request.
 func TestCatalogForms(t *testing.T) {
 	e := setup(t)
-	base := url.Values{"islem": {"onizle"}, "yeni": {"1"}, "adlar": {`{"tr": "Ad"}`}, "sira": {"5"}, "durum": {"retired"}}
+	base := url.Values{"islem": {"onizle"}, "yeni": {"1"}, "ad_tr": {"Ad"}, "ad_en": {"Name"}, "sira": {"5"}, "durum": {"retired"}}
 	with := func(kv ...string) url.Values {
 		v := cloneValues(base)
 		for i := 0; i+1 < len(kv); i += 2 {
@@ -271,7 +273,9 @@ func TestCatalogForms(t *testing.T) {
 	}{
 		"ilgi-alani": {with("anahtar", "dance", "ikon", "music_note", "bilesenler", "stats, upcoming"), func(r any) bool {
 			x := r.(*corev1.SaveCatalogInterestRequest)
+			// Both names, and only them, become the labels (ADR-0050).
 			return x.GetCreate() && x.GetInterest().GetKey() == "dance" && len(x.GetInterest().GetDefaultWidgets()) == 2 &&
+				len(x.GetInterest().GetLabels()) == 2 && x.GetInterest().GetLabels()["tr"] == "Ad" && x.GetInterest().GetLabels()["en"] == "Name" &&
 				x.GetInterest().GetStatus() == corev1.CatalogStatus_CATALOG_STATUS_RETIRED
 		}},
 		"rozet": {with("anahtar", "ten", "ikon", "stars", "kapsam", "tayfa", "kural", "threshold", "metrik", "events", "deger", "10", "donem", "year"), func(r any) bool {
@@ -281,11 +285,11 @@ func TestCatalogForms(t *testing.T) {
 		}},
 		"ders-konu": {with("anahtar", "kpss", "ust", ""), func(r any) bool {
 			x := r.(*corev1.SaveCatalogStudyTagRequest)
-			return x.GetCreate() && x.GetTag().GetKey() == "kpss" && x.GetTag().GetParentKey() == ""
+			return x.GetCreate() && x.GetTag().GetKey() == "kpss" && x.GetTag().GetParentKey() == "" && x.GetTag().GetLabels()["en"] == "Name"
 		}},
 		"on-ayar": {with("anahtar", "king", "kurallar", `{"side": "player"}`), func(r any) bool {
 			p := r.(*corev1.SaveCatalogScorePresetRequest).GetPreset()
-			return p.GetKey() == "king" && p.GetParams() == `{"side": "player"}` && p.GetPosition() == 5
+			return p.GetKey() == "king" && p.GetParams() == `{"side": "player"}` && p.GetPosition() == 5 && p.GetLabels()["en"] == "Name"
 		}},
 		"tur": {with("anahtar", "new_type", "ikon", "event", "ilgi_alanlari", "general", "tanim", "{}", "surum", "9"), func(r any) bool {
 			x := r.(*corev1.SaveCatalogEventTypeRequest)

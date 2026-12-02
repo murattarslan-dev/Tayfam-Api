@@ -20,15 +20,15 @@
 <h3>Alanlar</h3>
 {{if .Fields}}
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad</th><th>Tür</th><th>Zorunlu</th></tr></thead>
-<tbody>{{range .Fields}}<tr><td class="ids">{{.Key}}</td><td>{{index .Labels "tr"}}</td><td>{{.Kind}}</td><td>{{if .Required}}Evet{{else}}Hayır{{end}}</td></tr>{{end}}</tbody>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Tür</th><th>Zorunlu</th></tr></thead>
+<tbody>{{range .Fields}}<tr><td class="ids">{{.Key}}</td><td>{{index .Labels "tr"}}</td><td>{{index .Labels "en"}}</td><td>{{.Kind}}</td><td>{{if .Required}}Evet{{else}}Hayır{{end}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}<p>Alan yok.</p>{{end}}
 <h3>Bileşenler</h3>
 {{if .Components}}
 <div class="table-wrap"><table>
-<thead><tr><th>Bileşen</th><th>Anahtar</th><th>Ad</th><th>İsteğe bağlı</th><th>En düşük istemci</th></tr></thead>
-<tbody>{{range .Components}}<tr><td>{{.Kind}}</td><td class="ids">{{.Key}}</td><td>{{index .Labels "tr"}}</td><td>{{if .Optional}}Evet ({{if .DefaultOn}}varsayılan açık{{else}}varsayılan kapalı{{end}}){{else}}Hayır{{end}}</td><td>{{.MinClientVersion}}</td></tr>{{end}}</tbody>
+<thead><tr><th>Bileşen</th><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>İsteğe bağlı</th><th>En düşük istemci</th></tr></thead>
+<tbody>{{range .Components}}<tr><td>{{.Kind}}</td><td class="ids">{{.Key}}</td><td>{{index .Labels "tr"}}</td><td>{{index .Labels "en"}}</td><td>{{if .Optional}}Evet ({{if .DefaultOn}}varsayılan açık{{else}}varsayılan kapalı{{end}}){{else}}Hayır{{end}}</td><td>{{.MinClientVersion}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}<p>Bileşen yok (yalnızca temel: katılım, kontenjan, check-in, albüm).</p>{{end}}
 {{end}}
@@ -53,8 +53,10 @@
   <input type="text" id="ust" name="ust" value="{{$f.Parent}}" maxlength="40" {{if not $f.Create}}readonly{{end}}>
   {{end}}
 
-  <label for="adlar">Adlar (JSON: dil → ad; Türkçe zorunlu)</label>
-  <textarea id="adlar" name="adlar" required maxlength="1000">{{$f.Labels}}</textarea>
+  <label for="ad_tr">Türkçe ad</label>
+  <input type="text" id="ad_tr" name="ad_tr" value="{{$f.LabelTR}}" required maxlength="60" lang="tr">
+  <label for="ad_en">İngilizce ad</label>
+  <input type="text" id="ad_en" name="ad_en" value="{{$f.LabelEN}}" required maxlength="60" lang="en">
 
   <label for="sira">Sıra (0–9999)</label>
   <input type="number" id="sira" name="sira" value="{{$f.Position}}" required min="0" max="9999">
@@ -77,7 +79,7 @@
     <label><input type="checkbox" name="yuz_yuze" value="1"{{if $f.InPerson}} checked{{end}}> Yüz yüze</label>
     <label><input type="checkbox" name="online" value="1"{{if $f.Online}} checked{{end}}> Online</label>
   </fieldset>
-  <label for="tanim">Tanım (JSON, en fazla 16 KiB: fields, components, flags)</label>
+  <label for="tanim">Tanım (JSON, en fazla 16 KiB: fields, components, flags; her "labels" ve "option_labels" haritasında "tr" ve "en" zorunlu)</label>
   <textarea id="tanim" name="tanim" rows="20" maxlength="16384">{{$f.Definition}}</textarea>
   {{end}}
 

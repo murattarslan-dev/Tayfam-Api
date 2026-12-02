@@ -443,6 +443,19 @@ var celebrationSources = []string{CompScoreboard, CompBracket, CompRanking, Comp
 // be one JSON object of at most MaxBytes; a definition read back from the
 // database should be compacted first (jsonb adds spaces).
 func Parse(raw []byte) (*Definition, error) {
+	return parse(raw, false)
+}
+
+// ParseStrict is Parse for a definition being written: every labels map
+// in it (fields, components, log fields, option labels) must have English
+// as well as Turkish (ADR-0050). A definition read back from the database
+// is read with Parse, which asks only for Turkish: reading stays as
+// lenient as it was, the panel's save and preview are strict.
+func ParseStrict(raw []byte) (*Definition, error) {
+	return parse(raw, true)
+}
+
+func parse(raw []byte, strict bool) (*Definition, error) {
 	if len(raw) > MaxBytes {
 		return nil, &Error{Reason: "16 KiB sınırını aşıyor"}
 	}
@@ -450,7 +463,7 @@ func Parse(raw []byte) (*Definition, error) {
 	if err != nil {
 		return nil, &Error{Reason: "geçerli bir JSON nesnesi değil"}
 	}
-	p := &parser{}
+	p := &parser{strict: strict}
 	d := p.definition(root)
 	if p.err != nil {
 		return nil, p.err
@@ -478,6 +491,8 @@ func decode(raw []byte) (any, error) {
 // parser keeps the first error; every method is a no-op after one.
 type parser struct {
 	err *Error
+	// strict asks every labels map for English too (ParseStrict).
+	strict bool
 }
 
 func (p *parser) fail(path, reason string) {
@@ -636,7 +651,8 @@ func (p *parser) enum(v any, path string, allowed []string) string {
 	return s
 }
 
-// labels reads a language → text map. required asks for a Turkish entry.
+// labels reads a language → text map. required asks for the map; a map
+// always needs Turkish, and English too when the parser is strict.
 func (p *parser) labels(v any, path string, required bool) map[string]string {
 	if v == nil {
 		if required {
@@ -676,6 +692,10 @@ func (p *parser) labels(v any, path string, required bool) map[string]string {
 	}
 	if _, ok := out["tr"]; !ok {
 		p.fail(path, "Türkçe (tr) metin gerekli")
+		return nil
+	}
+	if _, ok := out["en"]; p.strict && !ok {
+		p.fail(path, "İngilizce (en) metin gerekli")
 		return nil
 	}
 	return out

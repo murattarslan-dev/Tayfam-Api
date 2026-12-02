@@ -3418,7 +3418,8 @@ type AdminCatalogScorePreset struct {
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// Listing order, ascending; 0–9999.
 	Position int32 `protobuf:"varint,2,opt,name=position,proto3" json:"position,omitempty"`
-	// Language to name; "tr" is required. No brand names.
+	// Language to name; "tr" and "en" are required (ADR-0050). No brand
+	// names.
 	Labels map[string]string `protobuf:"bytes,3,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The rules as a JSON object: players_min, players_max, side, rounds,
 	// target, winner, result, best_of; a rule left out comes from the

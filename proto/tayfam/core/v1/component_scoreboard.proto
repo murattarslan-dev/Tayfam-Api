@@ -150,7 +150,7 @@ message ScoreRules {
 // or a zero leaves the rule to the component.
 message ScorePreset {
   string key = 1;
-  // Language code → name; "tr" is always set.
+  // Language code → name; "tr" and "en" are always set (ADR-0050).
   map<string, string> labels = 2;
   // Seat bounds of a table; 0 for none.
   int32 players_min = 3;
