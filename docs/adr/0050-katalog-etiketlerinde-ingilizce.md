@@ -1,6 +1,7 @@
 # ADR-0050: Katalog etiketlerinde İngilizce
 
-- **Durum:** Önerildi (issue #387; platform sahibinin onayını bekliyor)
+- **Durum:** Kabul edildi (platform sahibi, 2026-12-02, sohbette; issue #387).
+  Bkz. sondaki "Kararlar".
 - **Tarih:** 2026-12-02
 - **Karar veren:** Ürün kararı platform sahibinindir (2026-12-02, sohbette:
   "Katalog isimlerinin İngilizce karşılıklarını da objelerin içine ekle.
@@ -138,3 +139,21 @@ vardır" olur; proto'da `CatalogInterest`, `CatalogEventType`,
 - Sürüm satırlarının değişmezliği artık "anlam değişmez" olarak okunur:
   çeviri dışında sürüm satırı değişmez. Yeni bir dil eklemek aynı yolu
   (yerinde güncelleme + ADR) izler.
+
+## Kararlar
+
+- **2026-12-02, platform sahibi (sohbette):** Katalog çevirisinin yeni tür
+  sürümü açılmadan, `00075` ile yerinde yapılması (§2'deki tek seferlik
+  istisna) onaylandı. Onay, "claude.md dahil herşeyi dev ve main ile
+  birleştir" talimatıyla birlikte geldi; değişiklik `dev`'e ve sürüm PR'ıyla
+  `main`'e birleşti, v0.1.18 ile prod'dadır.
+- **Kalan iş (T-66, issue #394):** Seed'den sonra panelden eklenmiş ve 00075
+  sözlüğünde olmayan bir kayıt varsa `en`'i Türkçe metnin kopyası olarak
+  kaldı (§2). Prod verisine oturumların erişimi olmadığı için bu kayıtlar
+  panelde bulunur: katalog sayfasındaki listelerde `en` metni `tr` ile aynı
+  olan (ya da `en`'i boş) kayıt "İngilizcesi eksik olabilir" işaretiyle
+  görünür; türlerde tanım içindeki alan, bileşen ve seçenek etiketlerine de
+  bakılır. Sayfanın başındaki liste kaydı ve Türkçe adı gösterir, platform
+  sahibi kaydı açıp düzeltir. İşaret yalnızca bir uyarıdır: iki dilde
+  bilinçli olarak aynı kalan adlar (Yoga, Padel, LGS, Tanzimat; sözlükte
+  39 tane) da listelenir.

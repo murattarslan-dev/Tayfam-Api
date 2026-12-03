@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -338,5 +339,54 @@ func TestBlockedDomains(t *testing.T) {
 func TestCatalogAuditEntries(t *testing.T) {
 	if actionLabel("catalog.type_update") == "catalog.type_update" || actionLabel("catalog.domain_block") == "catalog.domain_block" {
 		t.Fatal("katalog işlemlerinin adı yok")
+	}
+}
+
+// TestCatalogUntranslated: an entry whose English name is empty or the
+// same as its Turkish one is marked on the page (ADR-0050 "Kararlar"),
+// with a list linking to its form; a translated entry is not.
+func TestCatalogUntranslated(t *testing.T) {
+	e := setup(t)
+	body := e.do(e.page("/katalog")).Body.String()
+	for _, want := range []string{"<h2>İngilizcesi eksik olabilir</h2>", `<a href="/katalog/ders-konu?anahtar=lgs">lgs</a>`,
+		`<a href="/katalog/on-ayar?anahtar=batak">batak</a>`, `<span class="tag warn">İngilizcesi eksik olabilir</span>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("katalog sayfasında %q yok", want)
+		}
+	}
+	for _, unwanted := range []string{`<a href="/katalog/tur?anahtar=chess">chess</a></td><td>`, `anahtar=lgs_math">lgs_math</a></td>`} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("çevrilmiş kayıt listede: %q", unwanted)
+		}
+	}
+
+	active := corev1.CatalogStatus_CATALOG_STATUS_ACTIVE
+	resp := &corev1.GetCatalogAdminResponse{
+		Interests: []*corev1.CatalogInterest{
+			{Key: "games", Labels: map[string]string{"tr": "Oyun", "en": "Games"}, Status: active},
+			{Key: "fishing", Labels: map[string]string{"tr": "Balık avı"}, Status: active},
+		},
+		EventTypes: []*corev1.AdminCatalogEventType{
+			{Type: &corev1.CatalogEventType{Key: "chess", Labels: map[string]string{"tr": "Satranç", "en": "Chess"},
+				Definition: `{"fields":[{"key":"level","labels":{"tr":"Seviye","en":"Level"},"option_labels":{"a":{"tr":"Usta","en":"Usta"},"b":{"tr":"Acemi","en":"Beginner"}}}],` +
+					`"components":[{"kind":"log","fields":[{"labels":{"tr":"Hamle","en":"Hamle"}},{"labels":{"tr":"Usta","en":"Usta"}}]}]}`}},
+			{Type: &corev1.CatalogEventType{Key: "darts", Labels: map[string]string{"tr": "Dart", "en": "Dart"}, Definition: `{bozuk`}},
+			{Type: &corev1.CatalogEventType{Key: "go", Labels: map[string]string{"tr": "Go", "en": "Go"}, Definition: `{"fields":[{"labels":{"tr":"Taş","en":"Stone"}}]}`}},
+		},
+	}
+	got := untranslatedEntries(resp)
+	want := []untranslated{
+		{Kind: "İlgi alanı", Path: "ilgi-alani", Key: "fishing", Texts: []string{"Balık avı"}},
+		{Kind: "Etkinlik türü", Path: "tur", Key: "chess", Texts: []string{"Hamle", "Usta"}},
+		{Kind: "Etkinlik türü", Path: "tur", Key: "darts", Texts: []string{"Dart"}},
+		{Kind: "Etkinlik türü", Path: "tur", Key: "go", Texts: []string{"Go"}},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("işaretli kayıtlar = %+v, beklenen %+v", got, want)
+	}
+	for i := range want {
+		if got[i].Kind != want[i].Kind || got[i].Path != want[i].Path || got[i].Key != want[i].Key || !slices.Equal(got[i].Texts, want[i].Texts) {
+			t.Errorf("%d: %+v, beklenen %+v", i, got[i], want[i])
+		}
 	}
 }

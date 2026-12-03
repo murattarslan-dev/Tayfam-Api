@@ -394,6 +394,24 @@ paths:
         "303": { description: /giris }
         "404": { $ref: "#/components/responses/Page" }
 
+  /sikayetler/{id}/kanit-fotografi:
+    get:
+      operationId: adminReportEvidencePhoto
+      summary: Birebir mesaj şikâyetinin kanıt fotoğrafına 5 dakikalık yeni imzalı bağlantıyla yönlendirir (her açılış denetim kaydına yazılır; ADR-0031)
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      responses:
+        "303": { description: İmzalı depolama bağlantısı (Referrer-Policy no-referrer) }
+        "404": { $ref: "#/components/responses/Page" }
+
+  /sikayetler/{id}/mesaj-fotografi:
+    get:
+      operationId: adminReportMessagePhoto
+      summary: Şikâyet edilen kanal mesajının fotoğrafına 5 dakikalık yeni imzalı bağlantıyla yönlendirir (her açılış denetim kaydına yazılır; ADR-0031)
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      responses:
+        "303": { description: İmzalı depolama bağlantısı (Referrer-Policy no-referrer) }
+        "404": { $ref: "#/components/responses/Page" }
+
   /sikayetler/{id}/karar:
     post:
       operationId: adminDecideReport
@@ -508,6 +526,45 @@ paths:
     post:
       operationId: adminUnblockDomain
       summary: Alan adını engelli listesinden çıkarır; materyalleri yeniden görünür
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /moderasyon:
+    get:
+      operationId: adminModeration
+      summary: Kelime filtresi kuyruğu (açık işaretler, eskiden yeniye, en fazla 200) ve kelime listesi (ADR-0047)
+      description: |
+        İşaretlenen öğenin yalnızca güncel metni ve metinde şu an eşleşen
+        terimler görünür; işaret metnin kopyasını tutmaz. Hedefi kalıcı
+        silinmiş açık işaret günlük saklama işinde kendiliğinden kapanır;
+        kapanmış işaretler bir yıl sonra silinir (yasal bekletme hariç).
+      responses:
+        "200": { $ref: "#/components/responses/Page" }
+        "303": { description: /giris }
+
+  /moderasyon/terim-ekle:
+    post:
+      operationId: adminAddModerationTerm
+      summary: Terim ekler (`terim` en fazla 200 karakter, kaydedilirken normalleştirilir; `eslesme` = kelime | icinde; `kategori` = kumar | uyusturucu | cinsel | silah | diger)
+      description: |
+        Terim denetim kaydına yazılmaz, yalnızca kimliği yazılır. Geçersiz
+        terimde `?hata=terim`.
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /moderasyon/terimler/{id}/kaldir:
+    post:
+      operationId: adminRemoveModerationTerm
+      summary: Terimi listeden çıkarır (açık işaretler kalır)
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody: { $ref: "#/components/requestBodies/Change" }
+      responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
+
+  /moderasyon/isaretler/{id}/karar:
+    post:
+      operationId: adminDecideModerationFlag
+      summary: Kelime filtresi işaretini kapatır (`karar` = sorun-yok | islem-yapildi); tayfa ya da etkinlik işaretiyse etkinlik Keşfet'te yeniden görünebilir
+      parameters: [{ $ref: "#/components/parameters/ID" }]
       requestBody: { $ref: "#/components/requestBodies/Change" }
       responses: { "303": { $ref: "#/components/responses/Changed" }, "403": { $ref: "#/components/responses/Page" } }
 
