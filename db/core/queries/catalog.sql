@@ -8,7 +8,7 @@ SELECT catalog_version FROM catalog_meta;
 
 -- Emekliye ayrılanlar dahil: eski tayfalar ve profiller onları gösterir.
 -- name: ListCatalogInterests :many
-SELECT key, position, labels, icon, status, default_widgets
+SELECT key, position, labels, icon, status, default_widgets, color
 FROM catalog_interests
 ORDER BY position, key;
 

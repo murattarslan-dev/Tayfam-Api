@@ -495,3 +495,37 @@ dosyasındadır.
   moderasyon yükü ve istatistiklerin karşılaştırılamaması.
 - **Katalogu ayrı bir servise koymak:** Etkinlik yazma yolu her istekte
   katalogu doğruluyor; servis sınırı yalnızca gecikme ve kopya getirirdi.
+
+## Notlar
+
+- **2026-12-07 (platform sahibi, sohbette 2026-12-07 14:28; issue #405):
+  ilgi alanı rengi.** Her ilgi alanının ayrı bir rengi vardır; bir
+  etkinliğin rengi türünün **ana ilgi alanının** (`interest_keys[0]`)
+  rengidir. Eski "etkinlik türü renkleri" tablosu (Tayfam-App ADR-0004
+  Notlar 2026-11-10) yerini ilgi alanı rengine bırakır.
+  - **Renk kaynağı:** katalogdaki ilgi alanı yalnızca bir **renk anahtarı**
+    taşır (`catalog_interests.color`, `CatalogInterest.color`); serbest hex
+    yoktur. Palet (15 anahtar: `mango`, `orman`, `deniz`, `nar`, `mor`,
+    `turkuaz`, `fistik`, `tarcin`, `bordo`, `fusya`, `limon`, `mandalina`,
+    `civit`, `petrol`, `lavanta`) istemcide tanımlıdır: her anahtarın açık
+    ve koyu tema tonu, üzerindeki metin rengi ve kontrastları orada
+    (Tayfam-App ADR-0038). Sunucu anahtarları üç yerde aynı tutar ve test
+    eder: `catalog.InterestColors` (panelin tr/en adlarıyla), 00077'deki
+    `CHECK` ve `gateway.yaml`'daki `InterestColor` enum'u.
+  - **Panel:** ilgi alanı formunda renk listeden seçilir (iki dilde ad);
+    renk her kayıtta zorunludur (`color` problemi). Liste
+    `GetCatalogAdminResponse.interest_colors` ile core'dan gelir.
+  - **Migration 00077:** sütun + `CHECK`, seed'in 14 ilgi alanı ve Genel
+    için eşleme (otomobil mango, doğa orman, su deniz, spor nar, oyun mor,
+    gezi turkuaz, çevre fıstık, hayvanlar tarçın, kitap bordo, sanat fuşya,
+    öğrenme limon, yemek mandalina, inanç çivit, eğitim petrol, Genel
+    lavanta). Varsayılan `lavanta`: panelden eklenmiş, eşlemede olmayan
+    kayıt Genel rengini alır, platform sahibi panelden değiştirir.
+    `catalog_version` bir artar (ADR-0050 §3 ile aynı yol: ETag değişir,
+    `catalog.changed` catalog-publish işiyle yayınlanır; olayın yükünde
+    renk yoktur, identity migration'ı gerekmez).
+  - **Uyumluluk:** alan eklemedir; eski istemci tanımadığı alanı yok sayar.
+    İstemci tanımadığı anahtarı hata saymaz, Genel (`lavanta`) rengiyle
+    çizer; palete yeni anahtar bu yüzden sürüm beklemeden eklenebilir
+    (önce istemci paleti, sonra sunucu listesi). Renk tek başına anlam
+    taşımaz: ilgi alanı ve tür adı her zaman yazılı gösterilir.

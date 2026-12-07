@@ -53,6 +53,13 @@ message CatalogInterest {
   // The home page widgets that are on by default in a tayfa that chooses
   // this interest (ADR-0027).
   repeated string default_widgets = 6;
+  // A key of the interest palette defined in the client (ADR-0025 "Notlar
+  // 2026-12-07"): mango, orman, deniz, nar, mor, turkuaz, fistik, tarcin,
+  // bordo, fusya, limon, mandalina, civit, petrol, lavanta. Never a hex
+  // value. An event's colour is the colour of its type's main interest. A
+  // client treats a key it does not know as lavanta (Genel). Required when
+  // the panel saves an interest.
+  string color = 7;
 }
 
 // CatalogEventType is one version of an event type.

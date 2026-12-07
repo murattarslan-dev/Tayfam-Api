@@ -22,13 +22,14 @@
 <h2>İlgi alanları</h2>
 <p><a href="/katalog/ilgi-alani">Yeni ilgi alanı</a></p>
 <div class="table-wrap"><table>
-<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Sıra</th><th>Durum</th><th>Varsayılan bileşenler</th></tr></thead>
+<thead><tr><th>Anahtar</th><th>Ad (tr)</th><th>Ad (en)</th><th>Renk</th><th>Sıra</th><th>Durum</th><th>Varsayılan bileşenler</th></tr></thead>
 <tbody>
 {{range $d.Resp.Interests}}
 <tr>
   <td><a href="/katalog/ilgi-alani?anahtar={{.Key}}">{{.Key}}</a>{{if index $d.Flagged (print "ilgi-alani/" .Key)}} <span class="tag warn">İngilizcesi eksik olabilir</span>{{end}}</td>
   <td>{{index .Labels "tr"}}</td>
   <td>{{index .Labels "en"}}</td>
+  <td class="ids">{{.Color}}</td>
   <td>{{.Position}}</td>
   <td>{{label .Status}}</td>
   <td class="ids">{{range $i, $w := .DefaultWidgets}}{{if $i}}, {{end}}{{$w}}{{end}}</td>

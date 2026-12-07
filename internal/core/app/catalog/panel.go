@@ -66,9 +66,12 @@ func Interests(ctx context.Context, q *store.Queries) ([]Interest, error) {
 	}
 	out := make([]Interest, 0, len(rows))
 	for _, r := range rows {
-		in := Interest{Key: r.Key, Position: r.Position, Icon: r.Icon, Status: r.Status, DefaultWidgets: r.DefaultWidgets}
+		in := Interest{Key: r.Key, Position: r.Position, Icon: r.Icon, Status: r.Status, DefaultWidgets: r.DefaultWidgets, Color: r.Color}
 		if in.Labels, err = entry(r.Key, r.Icon, r.Status, r.Labels); err != nil {
 			return nil, fmt.Errorf("ilgi alanı %q: %w", r.Key, err)
+		}
+		if !ValidColor(r.Color) {
+			return nil, fmt.Errorf("ilgi alanı %q: geçersiz renk", r.Key)
 		}
 		for _, w := range r.DefaultWidgets {
 			if !definition.ValidKey(w) {

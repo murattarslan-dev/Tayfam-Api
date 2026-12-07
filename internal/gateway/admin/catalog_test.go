@@ -26,7 +26,8 @@ func (f *fakeCore) GetCatalogAdmin(ctx context.Context, _ *corev1.GetCatalogAdmi
 	return &corev1.GetCatalogAdminResponse{
 		CatalogVersion: 7,
 		Interests: []*corev1.CatalogInterest{
-			{Key: "games", Position: 50, Labels: map[string]string{"tr": "Oyun", "en": "Games"}, Icon: "casino", Status: active, DefaultWidgets: []string{"stats"}},
+			{Key: "games", Position: 50, Labels: map[string]string{"tr": "Oyun", "en": "Games"}, Icon: "casino", Status: active, DefaultWidgets: []string{"stats"},
+				Color: "mor"},
 			{Key: "old_games", Position: 60, Labels: map[string]string{"tr": f.tayfaName, "en": f.tayfaName}, Icon: "casino", Status: retired},
 		},
 		EventTypes: []*corev1.AdminCatalogEventType{{
@@ -48,6 +49,10 @@ func (f *fakeCore) GetCatalogAdmin(ctx context.Context, _ *corev1.GetCatalogAdmi
 			{Key: "batak", Position: 1, Labels: map[string]string{"tr": "Batak", "en": "Batak"}, Params: `{"side":"player"}`, Status: active},
 		},
 		BlockedDomains: []*corev1.AdminBlockedDomain{{Domain: "bit.ly", CreateTime: timestamppb.Now(), Initial: true}},
+		InterestColors: []*corev1.AdminInterestColor{
+			{Key: "mor", Labels: map[string]string{"tr": "Mor", "en": "Purple"}},
+			{Key: "fusya", Labels: map[string]string{"tr": "Fuşya", "en": "Fuchsia"}},
+		},
 	}, f.err["GetCatalogAdmin"]
 }
 
@@ -257,6 +262,36 @@ func TestCatalogSave(t *testing.T) {
 	}
 }
 
+// TestInterestColorPicker: the interest form offers core's palette with
+// both names, the entry's colour chosen; a new interest starts with none
+// (the colour is required), and a form shown again keeps the choice.
+func TestInterestColorPicker(t *testing.T) {
+	e := setup(t)
+	w := e.do(e.page("/katalog/ilgi-alani?anahtar=games"))
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `<option value="mor" selected>Mor / Purple (mor)</option>`) ||
+		!strings.Contains(body, `<option value="fusya">Fuşya / Fuchsia (fusya)</option>`) || !strings.Contains(body, `name="renk" required`) {
+		t.Fatalf("düzenleme formu: %d\n%s", w.Code, body)
+	}
+	w = e.do(e.page("/katalog/ilgi-alani"))
+	body = w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `<option value="" selected>Seçin</option>`) || !strings.Contains(body, `<option value="mor">`) {
+		t.Fatalf("yeni kayıt formu: %d\n%s", w.Code, body)
+	}
+	// A check that fails shows the form again with the chosen colour.
+	e.core.check = &corev1.CatalogCheck{Problem: "renk, ilgi alanı paletinden bir anahtar olmalı", Field: "color"}
+	form := url.Values{"islem": {"onizle"}, "yeni": {"1"}, "anahtar": {"dance"}, "ad_tr": {"Dans"}, "ad_en": {"Dance"}, "sira": {"5"},
+		"durum": {"active"}, "ikon": {"music_note"}, "renk": {"fusya"}}
+	w = e.do(e.form("/katalog/ilgi-alani", form))
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), `<option value="fusya" selected>`) {
+		t.Fatalf("yeniden gösterilen form: %d\n%s", w.Code, w.Body.String())
+	}
+	// The list shows each interest's colour key.
+	if w := e.do(e.page("/katalog")); !strings.Contains(w.Body.String(), `<td class="ids">mor</td>`) {
+		t.Fatal("listede renk yok")
+	}
+}
+
 // TestCatalogForms: every kind's form becomes its request.
 func TestCatalogForms(t *testing.T) {
 	e := setup(t)
@@ -272,10 +307,11 @@ func TestCatalogForms(t *testing.T) {
 		form  url.Values
 		check func(any) bool
 	}{
-		"ilgi-alani": {with("anahtar", "dance", "ikon", "music_note", "bilesenler", "stats, upcoming"), func(r any) bool {
+		"ilgi-alani": {with("anahtar", "dance", "ikon", "music_note", "bilesenler", "stats, upcoming", "renk", "fusya"), func(r any) bool {
 			x := r.(*corev1.SaveCatalogInterestRequest)
 			// Both names, and only them, become the labels (ADR-0050).
 			return x.GetCreate() && x.GetInterest().GetKey() == "dance" && len(x.GetInterest().GetDefaultWidgets()) == 2 &&
+				x.GetInterest().GetColor() == "fusya" &&
 				len(x.GetInterest().GetLabels()) == 2 && x.GetInterest().GetLabels()["tr"] == "Ad" && x.GetInterest().GetLabels()["en"] == "Name" &&
 				x.GetInterest().GetStatus() == corev1.CatalogStatus_CATALOG_STATUS_RETIRED
 		}},

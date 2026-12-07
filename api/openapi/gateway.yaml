@@ -14606,7 +14606,7 @@ components:
       additionalProperties: { type: string }
     CatalogInterest:
       type: object
-      required: [key, position, labels, icon, status, default_widgets]
+      required: [key, position, labels, icon, status, default_widgets, color]
       properties:
         key: { type: string, description: "Değişmez anahtar: `^[a-z][a-z0-9_]{1,39}$`." }
         position: { type: integer, format: int32, description: "Listeleme sırası (küçükten büyüğe)." }
@@ -14617,6 +14617,21 @@ components:
           type: array
           description: Bu ilgi alanını seçen tayfada varsayılan açık gelen ana sayfa bileşenleri (ADR-0027).
           items: { type: string }
+        color: { $ref: "#/components/schemas/InterestColor" }
+    InterestColor:
+      type: string
+      description: |
+        İlgi alanının rengi: istemcide tanımlı sabit ilgi alanı paletinden
+        bir anahtar (ADR-0025 "Notlar 2026-12-07"; Tayfam-App ADR-0038).
+        Katalog hex taşımaz; her anahtarın açık ve koyu tema tonu ve
+        üzerindeki metin rengi istemcidedir. Bir etkinliğin rengi, türünün
+        ana ilgi alanının (`interest_keys[0]`) rengidir. Renk tek başına
+        anlam taşımaz: ilgi alanı ve tür adı her zaman yazılı gösterilir.
+
+        Liste kapalı değildir: palete yeni anahtar sürüm çıkmadan eklenebilir.
+        İstemci tanımadığı değeri hata saymaz, `lavanta` (Genel) rengiyle
+        gösterir.
+      enum: [mango, orman, deniz, nar, mor, turkuaz, fistik, tarcin, bordo, fusya, limon, mandalina, civit, petrol, lavanta]
     CatalogStudyTag:
       type: object
       description: |

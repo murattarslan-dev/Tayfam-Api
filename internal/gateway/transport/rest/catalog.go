@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -50,7 +51,13 @@ type catalogInterestJSON struct {
 	Icon           string            `json:"icon"`
 	Status         string            `json:"status"`
 	DefaultWidgets []string          `json:"default_widgets"`
+	Color          string            `json:"color"`
 }
+
+// interestColorGeneral is the colour an interest without one gets (the
+// general interest's colour, InterestColor in gateway.yaml). core always
+// sets it; the fallback keeps the field inside the contract.
+const interestColorGeneral = "lavanta"
 
 type catalogEventTypeJSON struct {
 	Key          string            `json:"key"`
@@ -171,6 +178,7 @@ func (h coreHandlers) getCatalog(ctx context.Context, w http.ResponseWriter, r *
 		out.Interests = append(out.Interests, catalogInterestJSON{
 			Key: in.GetKey(), Position: in.GetPosition(), Labels: nonNilMap(in.GetLabels()), Icon: in.GetIcon(),
 			Status: catalogStatuses.name(in.GetStatus()), DefaultWidgets: nonNil(in.GetDefaultWidgets()),
+			Color: cmp.Or(in.GetColor(), interestColorGeneral),
 		})
 	}
 	for _, t := range resp.GetEventTypes() {

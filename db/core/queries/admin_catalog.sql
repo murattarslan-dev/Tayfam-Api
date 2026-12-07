@@ -32,19 +32,19 @@ ORDER BY domain;
 -- İlgi alanları.
 
 -- name: AdminGetCatalogInterestForUpdate :one
-SELECT key, position, labels, icon, status, default_widgets
+SELECT key, position, labels, icon, status, default_widgets, color
 FROM catalog_interests
 WHERE key = @key
 FOR UPDATE;
 
 -- name: AdminInsertCatalogInterest :exec
-INSERT INTO catalog_interests (key, position, labels, icon, status, default_widgets)
-VALUES (@key, @position, @labels, @icon, @status, @default_widgets::text[]);
+INSERT INTO catalog_interests (key, position, labels, icon, status, default_widgets, color)
+VALUES (@key, @position, @labels, @icon, @status, @default_widgets::text[], @color);
 
 -- name: AdminUpdateCatalogInterest :exec
 UPDATE catalog_interests
 SET position = @position, labels = @labels, icon = @icon, status = @status,
-    default_widgets = @default_widgets::text[]
+    default_widgets = @default_widgets::text[], color = @color
 WHERE key = @key;
 
 -- Türler. Sürüm satırı yalnızca eklenir.

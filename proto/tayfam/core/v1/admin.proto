@@ -148,7 +148,8 @@ service AdminService {
   // blocked domain list.
   rpc GetCatalogAdmin(GetCatalogAdminRequest) returns (GetCatalogAdminResponse);
   // SaveCatalogInterest creates or changes an interest. default_widgets
-  // must be home page widgets that need no settings.
+  // must be home page widgets that need no settings; color must be a key
+  // of the interest palette.
   rpc SaveCatalogInterest(SaveCatalogInterestRequest) returns (SaveCatalogInterestResponse);
   // SaveCatalogEventType creates (type.version 0) or changes (type.version
   // = the version the change was made on) an event type. A change of the
@@ -723,6 +724,16 @@ message GetCatalogAdminResponse {
   repeated AdminCatalogScorePreset score_presets = 6;
   // By domain.
   repeated AdminBlockedDomain blocked_domains = 7;
+  // The interest palette's keys with their names, in the order the panel
+  // offers them (CatalogInterest.color).
+  repeated AdminInterestColor interest_colors = 8;
+}
+
+// AdminInterestColor is a key of the interest palette and its names.
+message AdminInterestColor {
+  string key = 1;
+  // "tr" and "en".
+  map<string, string> labels = 2;
 }
 
 message SaveCatalogInterestRequest {

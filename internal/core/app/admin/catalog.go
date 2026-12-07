@@ -362,7 +362,7 @@ func (s *Service) SaveInterest(ctx context.Context, c auth.AdminClaims, in catal
 		if err := checkKey(in.Key); err != nil {
 			return change{}, err
 		}
-		if err := errors.Join(checkPosition(in.Position), checkLabels(in.Labels), checkIcon(in.Icon), checkStatus(in.Status)); err != nil {
+		if err := errors.Join(checkPosition(in.Position), checkLabels(in.Labels), checkIcon(in.Icon), checkStatus(in.Status), checkColor(in.Color)); err != nil {
 			return change{}, firstProblem(err)
 		}
 		widgets := in.DefaultWidgets
@@ -390,16 +390,18 @@ func (s *Service) SaveInterest(ctx context.Context, c auth.AdminClaims, in catal
 		if create {
 			err = q.AdminInsertCatalogInterest(ctx, store.AdminInsertCatalogInterestParams{
 				Key: in.Key, Position: in.Position, Labels: labelsJSON(in.Labels), Icon: in.Icon, Status: in.Status, DefaultWidgets: widgets,
+				Color: in.Color,
 			})
 		} else {
 			ch.action = ActionInterestUpdate
-			ch.changed = cur.Position != in.Position || cur.Icon != in.Icon || cur.Status != in.Status ||
+			ch.changed = cur.Position != in.Position || cur.Icon != in.Icon || cur.Status != in.Status || cur.Color != in.Color ||
 				!maps.Equal(readLabels(cur.Labels), in.Labels) || !slices.Equal(cur.DefaultWidgets, widgets)
 			if !ch.changed {
 				return ch, nil
 			}
 			err = q.AdminUpdateCatalogInterest(ctx, store.AdminUpdateCatalogInterestParams{
 				Key: in.Key, Position: in.Position, Labels: labelsJSON(in.Labels), Icon: in.Icon, Status: in.Status, DefaultWidgets: widgets,
+				Color: in.Color,
 			})
 		}
 		if err != nil {
@@ -407,6 +409,15 @@ func (s *Service) SaveInterest(ctx context.Context, c auth.AdminClaims, in catal
 		}
 		return ch, nil
 	})
+}
+
+// checkColor: an interest's colour is required and must be a key of the
+// interest palette (ADR-0025 "Notlar 2026-12-07"); never a hex value.
+func checkColor(c string) error {
+	if !catalog.ValidColor(c) {
+		return problem("color", "renk, ilgi alanı paletinden bir anahtar olmalı")
+	}
+	return nil
 }
 
 // firstProblem returns the first problem of errors.Join's result.
