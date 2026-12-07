@@ -167,7 +167,7 @@ func TestSaveInterest(t *testing.T) {
 		"bilinmeyen bileşen":   {func(i *catalog.Interest) { i.DefaultWidgets = []string{"webview"} }, false, "default_widgets"},
 		"ayar isteyen bileşen": {func(i *catalog.Interest) { i.DefaultWidgets = []string{"goal"} }, false, "default_widgets"},
 		"tekrar eden bileşen":  {func(i *catalog.Interest) { i.DefaultWidgets = []string{"stats", "stats"} }, false, "default_widgets"},
-		"renksiz yeni kayıt":    {func(i *catalog.Interest) { i.Key, i.Color = "dance2", "" }, true, "color"},
+		"renksiz yeni kayıt":   {func(i *catalog.Interest) { i.Key, i.Color = "dance2", "" }, true, "color"},
 		"rengi silinen kayıt":  {func(i *catalog.Interest) { i.Color = "" }, false, "color"},
 		"hex renk":             {func(i *catalog.Interest) { i.Color = "#FF00FF" }, false, "color"},
 		"paletsiz renk":        {func(i *catalog.Interest) { i.Color = "pembe" }, false, "color"},

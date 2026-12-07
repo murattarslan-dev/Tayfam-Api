@@ -469,7 +469,7 @@ func (f *catalogForm) save(ctx context.Context, core CoreAdminClient, validateOn
 			Interest: &corev1.CatalogInterest{
 				Key: f.Key, Position: pos, Labels: labels, Icon: f.Icon, Status: st, DefaultWidgets: splitList(f.Widgets), Color: f.Color,
 			},
-			Create:   f.Create, ValidateOnly: validateOnly, Reason: reason,
+			Create: f.Create, ValidateOnly: validateOnly, Reason: reason,
 		})
 		return resp.GetCheck(), err
 	case "tur":
