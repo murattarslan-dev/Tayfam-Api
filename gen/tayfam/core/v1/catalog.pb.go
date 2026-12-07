@@ -244,8 +244,15 @@ type CatalogInterest struct {
 	// The home page widgets that are on by default in a tayfa that chooses
 	// this interest (ADR-0027).
 	DefaultWidgets []string `protobuf:"bytes,6,rep,name=default_widgets,json=defaultWidgets,proto3" json:"default_widgets,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// A key of the interest palette defined in the client (ADR-0025 "Notlar
+	// 2026-12-07"): mango, orman, deniz, nar, mor, turkuaz, fistik, tarcin,
+	// bordo, fusya, limon, mandalina, civit, petrol, lavanta. Never a hex
+	// value. An event's colour is the colour of its type's main interest. A
+	// client treats a key it does not know as lavanta (Genel). Required when
+	// the panel saves an interest.
+	Color         string `protobuf:"bytes,7,opt,name=color,proto3" json:"color,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CatalogInterest) Reset() {
@@ -318,6 +325,13 @@ func (x *CatalogInterest) GetDefaultWidgets() []string {
 		return x.DefaultWidgets
 	}
 	return nil
+}
+
+func (x *CatalogInterest) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
 }
 
 // CatalogEventType is one version of an event type.
@@ -934,14 +948,15 @@ var File_tayfam_core_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_tayfam_core_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1ctayfam/core/v1/catalog.proto\x12\x0etayfam.core.v1\x1a\x1atayfam/core/v1/event.proto\"\xb3\x02\n" +
+	"\x1ctayfam/core/v1/catalog.proto\x12\x0etayfam.core.v1\x1a\x1atayfam/core/v1/event.proto\"\xc9\x02\n" +
 	"\x0fCatalogInterest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\x05R\bposition\x12C\n" +
 	"\x06labels\x18\x03 \x03(\v2+.tayfam.core.v1.CatalogInterest.LabelsEntryR\x06labels\x12\x12\n" +
 	"\x04icon\x18\x04 \x01(\tR\x04icon\x125\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x1d.tayfam.core.v1.CatalogStatusR\x06status\x12'\n" +
-	"\x0fdefault_widgets\x18\x06 \x03(\tR\x0edefaultWidgets\x1a9\n" +
+	"\x0fdefault_widgets\x18\x06 \x03(\tR\x0edefaultWidgets\x12\x14\n" +
+	"\x05color\x18\a \x01(\tR\x05color\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x80\x03\n" +

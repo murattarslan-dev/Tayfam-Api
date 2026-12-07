@@ -46,7 +46,7 @@ func (s *CatalogServer) GetCatalog(ctx context.Context, req *corev1.GetCatalogRe
 	for _, in := range c.Interests {
 		out.Interests = append(out.Interests, &corev1.CatalogInterest{
 			Key: in.Key, Position: in.Position, Labels: in.Labels, Icon: in.Icon,
-			Status: catalogStatusPB(in.Status), DefaultWidgets: in.DefaultWidgets,
+			Status: catalogStatusPB(in.Status), DefaultWidgets: in.DefaultWidgets, Color: in.Color,
 		})
 	}
 	out.EventTypes = make([]*corev1.CatalogEventType, 0, len(c.Types))

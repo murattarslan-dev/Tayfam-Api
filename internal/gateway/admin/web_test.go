@@ -366,7 +366,7 @@ var getPages = []string{
 	"/sikayetler", "/sikayetler?tumu=1", "/sikayetler/" + reportID, "/sikayetler/" + dmReportID, "/sikayetler/" + chanReportID,
 	"/denetim", "/denetim?islem=tayfa.suspend&tur=tayfa&ilgili=" + tayfaID + "&baslangic=2026-11-01&bitis=2026-11-09",
 	"/kesfet", "/moderasyon", "/davranis",
-	"/katalog", "/katalog/tur", "/katalog/tur?anahtar=chess", "/katalog/ilgi-alani?anahtar=games", "/katalog/rozet?anahtar=first_event",
+	"/katalog", "/katalog/tur", "/katalog/tur?anahtar=chess", "/katalog/ilgi-alani?anahtar=games", "/katalog/ilgi-alani", "/katalog/rozet?anahtar=first_event",
 	"/katalog/ders-konu?anahtar=lgs", "/katalog/on-ayar?anahtar=batak", "/katalog/rozet",
 }
 

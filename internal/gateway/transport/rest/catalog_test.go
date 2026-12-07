@@ -41,7 +41,7 @@ func (f *fakeCore) GetCatalog(ctx context.Context, in *corev1.GetCatalogRequest,
 		CatalogVersion: testCatalogVersion,
 		Interests: []*corev1.CatalogInterest{{
 			Key: "nature", Position: 20, Labels: map[string]string{"tr": "Doğa"}, Icon: "forest",
-			Status: corev1.CatalogStatus_CATALOG_STATUS_ACTIVE,
+			Status: corev1.CatalogStatus_CATALOG_STATUS_ACTIVE, Color: "orman",
 		}},
 		EventTypes: []*corev1.CatalogEventType{t},
 		StudyTags: []*corev1.CatalogStudyTag{
@@ -101,7 +101,8 @@ func TestCatalogRoute(t *testing.T) {
 		t.Fatalf("gövde: %+v", v)
 	}
 	in := v.Interests[0]
-	if in.Key != "nature" || in.Position != 20 || in.Labels["tr"] != "Doğa" || in.Icon != "forest" || in.Status != "active" || in.DefaultWidgets == nil {
+	if in.Key != "nature" || in.Position != 20 || in.Labels["tr"] != "Doğa" || in.Icon != "forest" || in.Status != "active" || in.DefaultWidgets == nil ||
+		in.Color != "orman" {
 		t.Fatalf("ilgi alanı: %+v", in)
 	}
 	et := v.EventTypes[0]

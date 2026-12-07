@@ -163,7 +163,8 @@ type AdminServiceClient interface {
 	// blocked domain list.
 	GetCatalogAdmin(ctx context.Context, in *GetCatalogAdminRequest, opts ...grpc.CallOption) (*GetCatalogAdminResponse, error)
 	// SaveCatalogInterest creates or changes an interest. default_widgets
-	// must be home page widgets that need no settings.
+	// must be home page widgets that need no settings; color must be a key
+	// of the interest palette.
 	SaveCatalogInterest(ctx context.Context, in *SaveCatalogInterestRequest, opts ...grpc.CallOption) (*SaveCatalogInterestResponse, error)
 	// SaveCatalogEventType creates (type.version 0) or changes (type.version
 	// = the version the change was made on) an event type. A change of the
@@ -760,7 +761,8 @@ type AdminServiceServer interface {
 	// blocked domain list.
 	GetCatalogAdmin(context.Context, *GetCatalogAdminRequest) (*GetCatalogAdminResponse, error)
 	// SaveCatalogInterest creates or changes an interest. default_widgets
-	// must be home page widgets that need no settings.
+	// must be home page widgets that need no settings; color must be a key
+	// of the interest palette.
 	SaveCatalogInterest(context.Context, *SaveCatalogInterestRequest) (*SaveCatalogInterestResponse, error)
 	// SaveCatalogEventType creates (type.version 0) or changes (type.version
 	// = the version the change was made on) an event type. A change of the

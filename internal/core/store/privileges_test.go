@@ -64,7 +64,7 @@ var wantAppPrivileges = map[string]string{
 	// platform panel (#262, 00067): keys never change, nothing is deleted,
 	// a type version row is only ever added.
 	"catalog_meta":                "SELECT,UPDATE(catalog_version,updated_at)",
-	"catalog_interests":           "INSERT,SELECT,UPDATE(default_widgets,icon,labels,position,status,updated_at)",
+	"catalog_interests":           "INSERT,SELECT,UPDATE(color,default_widgets,icon,labels,position,status,updated_at)",
 	"catalog_event_types":         "INSERT,SELECT,UPDATE(definition,icon,interest_keys,labels,modes,position,status,updated_at,version)",
 	"catalog_event_type_versions": "INSERT,SELECT",
 	// Issue #259: the study tag list is catalog data too; a tag's parent

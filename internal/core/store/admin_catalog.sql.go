@@ -109,7 +109,7 @@ func (q *Queries) AdminGetCatalogEventTypeForUpdate(ctx context.Context, key str
 
 const adminGetCatalogInterestForUpdate = `-- name: AdminGetCatalogInterestForUpdate :one
 
-SELECT key, position, labels, icon, status, default_widgets
+SELECT key, position, labels, icon, status, default_widgets, color
 FROM catalog_interests
 WHERE key = $1
 FOR UPDATE
@@ -122,6 +122,7 @@ type AdminGetCatalogInterestForUpdateRow struct {
 	Icon           string
 	Status         string
 	DefaultWidgets []string
+	Color          string
 }
 
 // İlgi alanları.
@@ -135,6 +136,7 @@ func (q *Queries) AdminGetCatalogInterestForUpdate(ctx context.Context, key stri
 		&i.Icon,
 		&i.Status,
 		&i.DefaultWidgets,
+		&i.Color,
 	)
 	return i, err
 }
@@ -308,8 +310,8 @@ func (q *Queries) AdminInsertCatalogEventTypeVersion(ctx context.Context, arg Ad
 }
 
 const adminInsertCatalogInterest = `-- name: AdminInsertCatalogInterest :exec
-INSERT INTO catalog_interests (key, position, labels, icon, status, default_widgets)
-VALUES ($1, $2, $3, $4, $5, $6::text[])
+INSERT INTO catalog_interests (key, position, labels, icon, status, default_widgets, color)
+VALUES ($1, $2, $3, $4, $5, $6::text[], $7)
 `
 
 type AdminInsertCatalogInterestParams struct {
@@ -319,6 +321,7 @@ type AdminInsertCatalogInterestParams struct {
 	Icon           string
 	Status         string
 	DefaultWidgets []string
+	Color          string
 }
 
 func (q *Queries) AdminInsertCatalogInterest(ctx context.Context, arg AdminInsertCatalogInterestParams) error {
@@ -329,6 +332,7 @@ func (q *Queries) AdminInsertCatalogInterest(ctx context.Context, arg AdminInser
 		arg.Icon,
 		arg.Status,
 		arg.DefaultWidgets,
+		arg.Color,
 	)
 	return err
 }
@@ -642,8 +646,8 @@ func (q *Queries) AdminUpdateCatalogEventType(ctx context.Context, arg AdminUpda
 const adminUpdateCatalogInterest = `-- name: AdminUpdateCatalogInterest :exec
 UPDATE catalog_interests
 SET position = $1, labels = $2, icon = $3, status = $4,
-    default_widgets = $5::text[]
-WHERE key = $6
+    default_widgets = $5::text[], color = $6
+WHERE key = $7
 `
 
 type AdminUpdateCatalogInterestParams struct {
@@ -652,6 +656,7 @@ type AdminUpdateCatalogInterestParams struct {
 	Icon           string
 	Status         string
 	DefaultWidgets []string
+	Color          string
 	Key            string
 }
 
@@ -662,6 +667,7 @@ func (q *Queries) AdminUpdateCatalogInterest(ctx context.Context, arg AdminUpdat
 		arg.Icon,
 		arg.Status,
 		arg.DefaultWidgets,
+		arg.Color,
 		arg.Key,
 	)
 	return err

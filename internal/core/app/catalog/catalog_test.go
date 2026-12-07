@@ -45,8 +45,9 @@ func TestNewNeedsPool(t *testing.T) {
 // #242; 00038: the fishing log's fields, issue #243; 00040: the hike's
 // measures, issue #245; 00066: the full catalog, issue #260; 00068: the
 // Eğitim types' study tag fields, issue #333; 00070: the board game night's
-// pair presets, issue #343; 00075: English labels, issue #387).
-const seedVersion = 9
+// pair presets, issue #343; 00075: English labels, issue #387; 00077: the
+// interests' colours, issue #405).
+const seedVersion = 10
 
 // faz1Types are the seven Faz 1 types; their version 1 is today's
 // behaviour of Faz 1 (ADR-0025 §10 step 1).

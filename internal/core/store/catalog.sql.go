@@ -200,7 +200,7 @@ func (q *Queries) ListActiveCatalogEventTypes(ctx context.Context) ([]ListActive
 }
 
 const listCatalogInterests = `-- name: ListCatalogInterests :many
-SELECT key, position, labels, icon, status, default_widgets
+SELECT key, position, labels, icon, status, default_widgets, color
 FROM catalog_interests
 ORDER BY position, key
 `
@@ -212,6 +212,7 @@ type ListCatalogInterestsRow struct {
 	Icon           string
 	Status         string
 	DefaultWidgets []string
+	Color          string
 }
 
 // Emekliye ayrılanlar dahil: eski tayfalar ve profiller onları gösterir.
@@ -231,6 +232,7 @@ func (q *Queries) ListCatalogInterests(ctx context.Context) ([]ListCatalogIntere
 			&i.Icon,
 			&i.Status,
 			&i.DefaultWidgets,
+			&i.Color,
 		); err != nil {
 			return nil, err
 		}

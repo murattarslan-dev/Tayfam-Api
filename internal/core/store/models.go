@@ -127,6 +127,7 @@ type CatalogInterest struct {
 	DefaultWidgets []string
 	CreatedAt      pgtype.Timestamptz
 	UpdatedAt      pgtype.Timestamptz
+	Color          string
 }
 
 type CatalogMetum struct {

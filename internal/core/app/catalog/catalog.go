@@ -72,6 +72,8 @@ type Interest struct {
 	Icon           string
 	Status         string
 	DefaultWidgets []string
+	// Color is a key of the interest palette (InterestColors).
+	Color string
 }
 
 // EventType is one version of an event type.
