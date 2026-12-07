@@ -188,6 +188,10 @@ type catalogForm struct {
 	Icon    string
 	// Interest.
 	Widgets string
+	// Color is the interest's palette key; Colors the palette the form
+	// offers (core's list, with Turkish and English names).
+	Color  string
+	Colors []*corev1.AdminInterestColor
 	// Event type.
 	Interests  string
 	InPerson   bool
@@ -259,11 +263,23 @@ func (h *handlers) catalogFormPage(w http.ResponseWriter, r *http.Request) {
 			h.renderError(w, r, http.StatusNotFound, errorText("bulunamadi"))
 			return
 		}
+		f.Colors = resp.GetInterestColors()
 	}
 	h.renderCatalogForm(w, r, http.StatusOK, f)
 }
 
 func (h *handlers) renderCatalogForm(w http.ResponseWriter, r *http.Request, code int, f *catalogForm) {
+	// The interest form offers the palette, which only core knows.
+	if f.Kind == "ilgi-alani" && f.Colors == nil {
+		ctx, cancel := sessionFrom(r.Context()).upstream(r.Context())
+		defer cancel()
+		resp, err := h.cfg.Core.GetCatalogAdmin(ctx, &corev1.GetCatalogAdminRequest{})
+		if err != nil {
+			h.failedPage(w, r, err)
+			return
+		}
+		f.Colors = resp.GetInterestColors()
+	}
 	title := f.KindLabel
 	if f.Create {
 		title = "Yeni: " + title
@@ -296,6 +312,7 @@ func fillCatalogForm(f *catalogForm, resp *corev1.GetCatalogAdminResponse, key s
 				f.Position, f.Icon = strconv.Itoa(int(in.GetPosition())), in.GetIcon()
 				f.setLabels(in.GetLabels())
 				f.Status, f.Widgets = statusText(in.GetStatus()), strings.Join(in.GetDefaultWidgets(), ", ")
+				f.Color = in.GetColor()
 				return true
 			}
 		}
@@ -380,7 +397,7 @@ func readCatalogForm(r *http.Request, kind string) *catalogForm {
 	f := &catalogForm{
 		Kind: kind, KindLabel: catalogKinds[kind], Create: r.PostFormValue("yeni") == "1",
 		Key: v("anahtar"), Position: v("sira"), LabelTR: v("ad_tr"), LabelEN: v("ad_en"), Status: v("durum"), Icon: v("ikon"),
-		Widgets: v("bilesenler"), Interests: v("ilgi_alanlari"), InPerson: r.PostFormValue("yuz_yuze") == "1",
+		Widgets: v("bilesenler"), Color: v("renk"), Interests: v("ilgi_alanlari"), InPerson: r.PostFormValue("yuz_yuze") == "1",
 		Online: r.PostFormValue("online") == "1", Definition: v("tanim"),
 		Scope: v("kapsam"), RuleKind: v("kural"), Metric: v("metrik"), Value: v("deger"), Period: v("donem"),
 		EventType: v("etkinlik_turu"), Parent: v("ust"), Params: v("kurallar"),
@@ -449,7 +466,9 @@ func (f *catalogForm) save(ctx context.Context, core CoreAdminClient, validateOn
 	switch f.Kind {
 	case "ilgi-alani":
 		resp, err := core.SaveCatalogInterest(ctx, &corev1.SaveCatalogInterestRequest{
-			Interest: &corev1.CatalogInterest{Key: f.Key, Position: pos, Labels: labels, Icon: f.Icon, Status: st, DefaultWidgets: splitList(f.Widgets)},
+			Interest: &corev1.CatalogInterest{
+				Key: f.Key, Position: pos, Labels: labels, Icon: f.Icon, Status: st, DefaultWidgets: splitList(f.Widgets), Color: f.Color,
+			},
 			Create:   f.Create, ValidateOnly: validateOnly, Reason: reason,
 		})
 		return resp.GetCheck(), err

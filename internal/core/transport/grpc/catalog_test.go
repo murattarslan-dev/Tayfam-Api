@@ -42,7 +42,7 @@ func (f *fakeCatalog) Get(_ context.Context, known int64) (catalog.Catalog, bool
 		Version: 7,
 		Interests: []catalog.Interest{{
 			Key: "nature", Position: 20, Labels: map[string]string{"tr": "Doğa"}, Icon: "forest",
-			Status: catalog.StatusActive, DefaultWidgets: []string{"next_event"},
+			Status: catalog.StatusActive, DefaultWidgets: []string{"next_event"}, Color: "orman",
 		}},
 		Types: []catalog.EventType{f.hike()},
 		StudyTags: []catalog.StudyTag{
@@ -74,7 +74,8 @@ func TestCatalogMethods(t *testing.T) {
 	}
 	in := resp.GetInterests()[0]
 	if in.GetKey() != "nature" || in.GetPosition() != 20 || in.GetLabels()["tr"] != "Doğa" || in.GetIcon() != "forest" ||
-		in.GetStatus() != corev1.CatalogStatus_CATALOG_STATUS_ACTIVE || !slices.Equal(in.GetDefaultWidgets(), []string{"next_event"}) {
+		in.GetStatus() != corev1.CatalogStatus_CATALOG_STATUS_ACTIVE || !slices.Equal(in.GetDefaultWidgets(), []string{"next_event"}) ||
+		in.GetColor() != "orman" {
 		t.Fatalf("ilgi alanı: %v", in)
 	}
 	et := resp.GetEventTypes()[0]

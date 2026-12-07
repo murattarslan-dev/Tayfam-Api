@@ -106,8 +106,11 @@ func (s *AdminServer) GetCatalogAdmin(ctx context.Context, _ *corev1.GetCatalogA
 	for _, in := range v.Interests {
 		out.Interests = append(out.Interests, &corev1.CatalogInterest{
 			Key: in.Key, Position: in.Position, Labels: in.Labels, Icon: in.Icon,
-			Status: catalogStatusPB(in.Status), DefaultWidgets: in.DefaultWidgets,
+			Status: catalogStatusPB(in.Status), DefaultWidgets: in.DefaultWidgets, Color: in.Color,
 		})
+	}
+	for _, c := range catalog.InterestColors() {
+		out.InterestColors = append(out.InterestColors, &corev1.AdminInterestColor{Key: c.Key, Labels: c.Labels})
 	}
 	for _, t := range v.Types {
 		out.EventTypes = append(out.EventTypes, &corev1.AdminCatalogEventType{
@@ -144,7 +147,7 @@ func (s *AdminServer) SaveCatalogInterest(ctx context.Context, req *corev1.SaveC
 	in := req.GetInterest()
 	res, err := s.app.SaveInterest(ctx, c, catalog.Interest{
 		Key: in.GetKey(), Position: in.GetPosition(), Labels: in.GetLabels(), Icon: in.GetIcon(),
-		Status: catalogStatusOf(in.GetStatus()), DefaultWidgets: in.GetDefaultWidgets(),
+		Status: catalogStatusOf(in.GetStatus()), DefaultWidgets: in.GetDefaultWidgets(), Color: in.GetColor(),
 	}, req.GetCreate(), req.GetValidateOnly(), req.GetReason())
 	if err != nil {
 		return nil, s.catalogError(ctx, err)

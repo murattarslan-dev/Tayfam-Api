@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,8 @@ func typeInput(def string) TypeInput {
 // administrator gets anywhere.
 func TestCatalogChangeNeedsReasonAndRecentSignIn(t *testing.T) {
 	e := setup(t)
-	in := catalog.Interest{Key: "dance", Position: 500, Labels: map[string]string{"tr": "Dans", "en": "Dance"}, Icon: "music_note", Status: catalog.StatusActive}
+	in := catalog.Interest{Key: "dance", Position: 500, Labels: map[string]string{"tr": "Dans", "en": "Dance"}, Icon: "music_note", Status: catalog.StatusActive,
+		Color: "fusya"}
 	_, err := e.svc.SaveInterest(ctx, e.claims, in, true, false, "kısa")
 	is(t, "gerekçesiz", err, apperr.ErrReasonRequired)
 	old := e.claims
@@ -94,9 +96,12 @@ func TestSaveInterest(t *testing.T) {
 	e := setup(t)
 	v0, ev0 := e.catalogVersion(t), e.changedEvents(t)
 	in := catalog.Interest{Key: "dance", Position: 500, Labels: map[string]string{"tr": "Dans", "en": "Dance"}, Icon: "music_note",
-		Status: catalog.StatusActive, DefaultWidgets: []string{"stats", "upcoming"}}
+		Status: catalog.StatusActive, DefaultWidgets: []string{"stats", "upcoming"}, Color: "fusya"}
 	res, err := e.svc.SaveInterest(ctx, e.claims, in, true, false, reason)
 	must(t, err)
+	if e.count(t, `SELECT count(*) FROM catalog_interests WHERE key = 'dance' AND color = 'fusya'`) != 1 {
+		t.Fatal("renk yazılmadı")
+	}
 	if res.CatalogVersion != v0+1 || e.catalogVersion(t) != v0+1 {
 		t.Fatalf("katalog sürümü: %d", res.CatalogVersion)
 	}
@@ -131,6 +136,18 @@ func TestSaveInterest(t *testing.T) {
 	if a := e.catalogAudits(t); len(a) != 2 || a[1]["action"] != ActionInterestUpdate {
 		t.Fatalf("denetim: %v", a)
 	}
+	// Changing only the colour is a change too, and the catalog shows it.
+	in2.Color = "limon"
+	_, err = e.svc.SaveInterest(ctx, e.claims, in2, false, false, reason)
+	must(t, err)
+	if a := e.catalogAudits(t); len(a) != 3 || a[2]["action"] != ActionInterestUpdate {
+		t.Fatalf("denetim: %v", a)
+	}
+	got, err := e.svc.GetCatalog(ctx, e.claims)
+	must(t, err)
+	if i := slices.IndexFunc(got.Interests, func(x catalog.Interest) bool { return x.Key == "dance" }); i < 0 || got.Interests[i].Color != "limon" {
+		t.Fatalf("katalogdaki renk: %+v", got.Interests)
+	}
 
 	for name, c := range map[string]struct {
 		mod    func(*catalog.Interest)
@@ -150,6 +167,10 @@ func TestSaveInterest(t *testing.T) {
 		"bilinmeyen bileşen":   {func(i *catalog.Interest) { i.DefaultWidgets = []string{"webview"} }, false, "default_widgets"},
 		"ayar isteyen bileşen": {func(i *catalog.Interest) { i.DefaultWidgets = []string{"goal"} }, false, "default_widgets"},
 		"tekrar eden bileşen":  {func(i *catalog.Interest) { i.DefaultWidgets = []string{"stats", "stats"} }, false, "default_widgets"},
+		"renksiz yeni kayıt":    {func(i *catalog.Interest) { i.Key, i.Color = "dance2", "" }, true, "color"},
+		"rengi silinen kayıt":  {func(i *catalog.Interest) { i.Color = "" }, false, "color"},
+		"hex renk":             {func(i *catalog.Interest) { i.Color = "#FF00FF" }, false, "color"},
+		"paletsiz renk":        {func(i *catalog.Interest) { i.Color = "pembe" }, false, "color"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := in
@@ -163,7 +184,7 @@ func TestSaveInterest(t *testing.T) {
 			}
 		})
 	}
-	if len(e.catalogAudits(t)) != 2 {
+	if len(e.catalogAudits(t)) != 3 {
 		t.Fatal("reddedilen kayıt denetime yazıldı")
 	}
 }
@@ -247,7 +268,7 @@ func TestSaveEventType(t *testing.T) {
 	}
 
 	_, err = e.svc.SaveInterest(ctx, e.claims, catalog.Interest{Key: "old_interest", Position: 1, Labels: map[string]string{"tr": "Eski", "en": "Old"},
-		Icon: "event", Status: catalog.StatusRetired}, true, false, reason)
+		Icon: "event", Status: catalog.StatusRetired, Color: "lavanta"}, true, false, reason)
 	must(t, err)
 	for name, c := range map[string]struct {
 		mod   func(*TypeInput)

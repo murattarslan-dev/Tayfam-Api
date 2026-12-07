@@ -493,7 +493,8 @@ paths:
         `303 → /katalog/{kind}?anahtar=<anahtar>&sonuc=katalog-kaydedildi`.
         Form alanları: `anahtar`, `yeni` (1: yeni kayıt), `adlar` (JSON: dil
         → ad), `sira`, `durum` (active / retired), `ikon`; ilgi alanı
-        `bilesenler`; tür `ilgi_alanlari`, `yuz_yuze`, `online`, `tanim`
+        `renk` (zorunlu; ilgi alanı paletinden bir anahtar, ADR-0025
+        "Notlar 2026-12-07") ve `bilesenler`; tür `ilgi_alanlari`, `yuz_yuze`, `online`, `tanim`
         (JSON), `surum`; rozet `kapsam`, `kural`, `metrik`, `deger`,
         `donem`, `etkinlik_turu`; ders/konu `ust`; ön ayar `kurallar`
         (JSON).

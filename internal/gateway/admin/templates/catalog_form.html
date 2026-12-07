@@ -67,6 +67,11 @@
   {{end}}
 
   {{if eq $f.Kind "ilgi-alani"}}
+  <label for="renk">Renk (ilgi alanı paletinden; bu ilgi alanının türlerindeki etkinlikler de bu renkle görünür)</label>
+  <select id="renk" name="renk" required>
+    <option value=""{{if not $f.Color}} selected{{end}}>Seçin</option>
+    {{range $f.Colors}}<option value="{{.Key}}"{{if eq .Key $f.Color}} selected{{end}}>{{index .Labels "tr"}} / {{index .Labels "en"}} ({{.Key}})</option>{{end}}
+  </select>
   <label for="bilesenler">Varsayılan ana sayfa bileşenleri (virgülle)</label>
   <input type="text" id="bilesenler" name="bilesenler" value="{{$f.Widgets}}" maxlength="900">
   {{end}}
