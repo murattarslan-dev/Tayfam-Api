@@ -565,7 +565,7 @@ func TestNothingSecretIsLogged(t *testing.T) {
 	_, err := e.svc.Retain(ctx)
 	must(t, err)
 	logs := e.log.String()
-	if !strings.Contains(logs, "push reddedildi") {
+	if !strings.Contains(logs, `"msg":"push işi"`) || !strings.Contains(logs, `"sonuc":"rejected"`) {
 		t.Fatalf("beklenen log yok: %s", logs)
 	}
 	for _, bad := range []string{"SECRET", "fake-access", "PRIVATE KEY", "BEGIN", "@" + fcmtest.Project} {

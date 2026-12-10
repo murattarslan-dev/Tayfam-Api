@@ -1,0 +1,25 @@
+{{define "content"}}
+<h1>Test push'u</h1>
+<p><a href="/kullanicilar/{{.Data.UserID}}">← Kullanıcıya dön</a></p>
+<p class="hint">Her push token'ına içeriksiz bir test bildirimi gönderildi; FCM'in her biri için verdiği cevap aşağıda. Hiçbir token silinmedi. Token'ın yalnızca ilk 6 karakteri gösterilir.</p>
+{{if .Data.Results}}
+<div class="table-wrap"><table>
+<thead><tr><th>Platform</th><th>Tür</th><th>Token</th><th>Sonuç</th><th>HTTP</th><th>FCM kodu</th><th>Alan</th></tr></thead>
+<tbody>
+{{range .Data.Results}}
+<tr>
+  <td>{{.Platform}}</td>
+  <td>{{.TokenType}}</td>
+  <td><code>{{.TokenPrefix}}…</code></td>
+  <td>{{if eq .Outcome "sent"}}<span class="tag">gönderildi</span>{{else if eq .Outcome "invalid_token"}}<span class="tag danger">geçersiz token</span>{{else if eq .Outcome "rejected"}}<span class="tag danger">reddedildi</span>{{else}}<span class="tag warn">geçici hata</span>{{end}}</td>
+  <td>{{if .HttpStatus}}{{.HttpStatus}}{{else}}—{{end}}</td>
+  <td>{{if .ErrorCode}}{{.ErrorCode}}{{else}}—{{end}}</td>
+  <td>{{if .ErrorField}}<code>{{.ErrorField}}</code>{{else}}—{{end}}</td>
+</tr>
+{{end}}
+</tbody>
+</table></div>
+{{else}}
+<p>Bu kullanıcının kayıtlı push token'ı yok (uygulama hiç kayıt yapmamış, oturumu kapanmış ya da token'lar FCM'in geçersiz cevabıyla silinmiş).</p>
+{{end}}
+{{end}}

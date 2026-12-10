@@ -17,6 +17,7 @@ import (
 	chatdb "github.com/murattarslan-dev/tayfam-api/db/chat"
 	chatv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/chat/v1"
 	corev1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1"
+	identityv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/identity/v1"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/channel"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/channelcrypt"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/coreevents"
@@ -26,6 +27,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/export"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/keys"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/notification"
+	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/platformadmin"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push/fcm"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/realtime"
@@ -150,6 +152,17 @@ func setup(rt *service.Runtime) error {
 		}
 	}
 	guard, err := auth.NewGuard(v).WithServices(policy)
+	if err != nil {
+		return err
+	}
+	// Platform yönetim paneli (T-75, ADR-0008): AdminService yalnızca admin
+	// token'ını kabul eder; her çağrıda identity'ye aynı token'la
+	// yöneticilik sorulur. Diğer bütün metodlar admin token'ını reddeder.
+	adminCheck, adminV, err := platformAdmin(rt)
+	if err != nil {
+		return err
+	}
+	guard, err = guard.WithAdmin(auth.AdminPolicy{Verifier: adminV, Services: []string{grpcapi.AdminServiceName}})
 	if err != nil {
 		return err
 	}
@@ -285,6 +298,8 @@ func setup(rt *service.Runtime) error {
 	chatv1.RegisterDirectMessageServiceServer(srv, grpcapi.NewDirectMessageServer(directMessages, rt.Log))
 	chatv1.RegisterE2EServiceServer(srv, grpcapi.NewE2EServer(e2e, rt.Log))
 	chatv1.RegisterPushServiceServer(srv, grpcapi.NewPushServer(pushes, rt.Log))
+	// Panelden test push'u (T-75): token başına FCM'in cevabı; silme yok.
+	chatv1.RegisterAdminServiceServer(srv, grpcapi.NewAdminServer(adminCheck, pushes, rt.Log))
 	// core, bir sohbet dosyasının linkini imzalamadan önce kullanıcının
 	// kendi token'ıyla sorar: kanal kitlesi ya da konuşmanın iki tarafı
 	// (issue #205, ADR-0031).
@@ -368,4 +383,27 @@ func addRelay(rt *service.Runtime, pool *pgxpool.Pool) error {
 	}
 	rt.AddWorker("outbox", relay.Run)
 	return nil
+}
+
+// platformAdmin returns the panel's administrator check and the admin token
+// verifier, both with identity: its public keys check the admin token, and
+// a connection that forwards the caller's admin token asks whether the
+// caller is still a platform administrator (as core does).
+func platformAdmin(rt *service.Runtime) (*platformadmin.Checker, *auth.AdminVerifier, error) {
+	addr := rt.Config.Required("IDENTITY_GRPC_ADDR")
+	issuer := rt.Config.Required("AUTH_ISSUER")
+	if err := rt.Config.Err(); err != nil {
+		return nil, nil, err
+	}
+	conn, err := grpcx.NewClient(addr, auth.ForwardToken()...)
+	if err != nil {
+		return nil, nil, err
+	}
+	av, err := auth.NewAdminVerifier(auth.AdminVerifierConfig{
+		Keys: auth.NewRemoteKeys(auth.FetchFromIdentity(identityv1.NewKeyServiceClient(conn))), Issuer: issuer,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return platformadmin.NewChecker(identityv1.NewAdminAuthServiceClient(conn)), av, nil
 }
