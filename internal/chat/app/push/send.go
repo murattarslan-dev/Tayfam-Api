@@ -35,11 +35,14 @@ const (
 )
 
 // SendError is a classified send failure. Code is FCM's error code or a
-// short word; it never holds the token or any response body.
+// short word; Field is the path of the field FCM refused (message.fid,
+// message.token, message.android.ttl, …) or empty. Neither ever holds the
+// token or any other part of the response body.
 type SendError struct {
 	Kind       ErrorKind
 	Status     int
 	Code       string
+	Field      string
 	RetryAfter time.Duration
 }
 
@@ -47,11 +50,101 @@ func (e *SendError) Error() string {
 	return fmt.Sprintf("push gönderilemedi: %d %s", e.Status, e.Code)
 }
 
-// Outcome counts what one job did.
+// String names the kind in logs.
+func (k ErrorKind) String() string {
+	switch k {
+	case Transient:
+		return "transient"
+	case InvalidToken:
+		return "invalid_token"
+	case Rejected:
+		return "rejected"
+	}
+	return "unknown"
+}
+
+// Outcome counts what one job did. It is logged once per job (Drain); it
+// holds no token, no user ID and no content.
 type Outcome struct {
 	Sent, Removed, Failed int
 	Skipped               string // why nothing was sent ("" when tried)
 	Retry                 bool
+	// Targets counts the tokens tried by "<platform>/<token_type>".
+	Targets map[string]int
+	// Errors are the failed sends, one per token.
+	Errors []TokenError
+}
+
+// TokenError is one failed send, without the token: what FCM answered and
+// what was done (Kind InvalidToken: the token was deleted).
+type TokenError struct {
+	Platform  string `json:"platform"`
+	TokenType string `json:"token_type"`
+	Kind      string `json:"sonuc"`
+	Status    int    `json:"http"`
+	Code      string `json:"kod,omitempty"`
+	Field     string `json:"alan,omitempty"`
+}
+
+// Result is the outcome as one word: sent, skipped:<reason>, retry or
+// failed (tried, nothing delivered, not retried).
+func (o Outcome) Result() string {
+	switch {
+	case o.Skipped != "":
+		return "skipped:" + o.Skipped
+	case o.Retry:
+		return "retry"
+	case o.Sent > 0:
+		return "sent"
+	}
+	return "failed"
+}
+
+// warn: a token was deleted or a message was refused for good.
+func (o Outcome) warn() bool {
+	for _, e := range o.Errors {
+		if e.Kind != Transient.String() {
+			return true
+		}
+	}
+	return false
+}
+
+func (o *Outcome) target(t store.ListUserPushTokensRow) {
+	if o.Targets == nil {
+		o.Targets = map[string]int{}
+	}
+	o.Targets[t.Platform+"/"+t.TokenType]++
+}
+
+// logOutcome writes the job's single log line (T-75): skips and deliveries
+// at INFO, deleted tokens and refused messages at WARN. The notification
+// ID identifies the job; the recipient is not logged.
+func (s *Service) logOutcome(ctx context.Context, j store.ClaimPushJobsRow, o Outcome, err error) {
+	attrs := []slog.Attr{
+		slog.String("bildirim", uuidOf(j.NotificationID).String()),
+		slog.String("tur", j.Type),
+		slog.String("sonuc", o.Result()),
+		slog.Int("deneme", int(j.Attempts)),
+		slog.Int("gonderilen", o.Sent),
+		slog.Int("silinen", o.Removed),
+		slog.Int("basarisiz", o.Failed),
+	}
+	if len(o.Targets) > 0 {
+		attrs = append(attrs, slog.Any("hedefler", o.Targets))
+	}
+	if len(o.Errors) > 0 {
+		attrs = append(attrs, slog.Any("hatalar", o.Errors))
+	}
+	level := slog.LevelInfo
+	if o.warn() {
+		level = slog.LevelWarn
+	}
+	if err != nil {
+		level = slog.LevelWarn
+		attrs = append(attrs, slog.String("hata", err.Error()))
+	}
+	s.cfg.Log.LogAttrs(ctx, level, "push işi", attrs...)
 }
 
 // Run sends due pushes until ctx is done. It may run in more than one pod:
@@ -101,8 +194,9 @@ func (s *Service) Drain(ctx context.Context) (int, error) {
 		wg.Add(1)
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			if _, err := s.process(ctx, j); err != nil && ctx.Err() == nil {
-				s.cfg.Log.WarnContext(ctx, "push işi başarısız", slog.String("hata", err.Error()))
+			o, err := s.process(ctx, j)
+			if ctx.Err() == nil {
+				s.logOutcome(ctx, j, o, err)
 			}
 		}()
 	}
@@ -166,6 +260,7 @@ func (s *Service) process(ctx context.Context, j store.ClaimPushJobsRow) (Outcom
 		}
 		m := base
 		m.Token, m.TokenType, m.Platform = t.Token, t.TokenType, t.Platform
+		o.target(t)
 		sctx, cancel := context.WithTimeout(ctx, sendTimeout)
 		err := s.cfg.Sender.Send(sctx, m)
 		cancel()
@@ -176,10 +271,11 @@ func (s *Service) process(ctx context.Context, j store.ClaimPushJobsRow) (Outcom
 		if ctx.Err() != nil {
 			return o, ctx.Err()
 		}
-		var se *SendError
-		if !errors.As(err, &se) {
-			se = &SendError{Kind: Transient, Code: "error"}
-		}
+		se := classified(err)
+		o.Errors = append(o.Errors, TokenError{
+			Platform: t.Platform, TokenType: t.TokenType, Kind: se.Kind.String(),
+			Status: se.Status, Code: se.Code, Field: se.Field,
+		})
 		switch se.Kind {
 		case InvalidToken:
 			if _, err := q.DeleteInvalidPushToken(ctx, store.DeleteInvalidPushTokenParams{SessionID: t.SessionID, Token: t.Token}); err != nil {
@@ -188,7 +284,6 @@ func (s *Service) process(ctx context.Context, j store.ClaimPushJobsRow) (Outcom
 			o.Removed++
 		case Rejected:
 			o.Failed++
-			s.cfg.Log.WarnContext(ctx, "push reddedildi", slog.Int("durum", se.Status), slog.String("kod", se.Code))
 		default:
 			o.Failed++
 			again = append(again, t.SessionID)
@@ -203,6 +298,15 @@ func (s *Service) process(ctx context.Context, j store.ClaimPushJobsRow) (Outcom
 		return o, s.retry(ctx, q, j, again, wait)
 	}
 	return done(o)
+}
+
+// classified returns err as a *SendError; any other error is transient.
+func classified(err error) *SendError {
+	var se *SendError
+	if !errors.As(err, &se) {
+		return &SendError{Kind: Transient, Code: "error"}
+	}
+	return se
 }
 
 // failed retries a job that failed before sending (a database error).
