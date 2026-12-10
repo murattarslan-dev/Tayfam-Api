@@ -25,6 +25,13 @@
   token'ı `message.token` ile gider; alan ihlali `message.fid` olan
   `INVALID_ARGUMENT` da kimliği siler (madde 5). Bu ADR'deki "push
   token'ı" ikisini de kapsar.
+- **Revizyon:** 2026-12-10 (platform sahibi, sohbette; T-75): push
+  işçisi her iş için tek bir log satırı (`push işi`) yazar: bildirim
+  kimliği, tür, sonuç (`sent`, `skipped:<neden>`, `retry`, `failed`),
+  gönderilen/silinen/başarısız sayıları, platform/tür dağılımı ve her
+  başarısız gönderim için HTTP durumu, FCM hata kodu ve reddedilen alanın
+  yolu (`message.fid` gibi). Atlama ve başarı INFO, token silme ve ret
+  WARN'dır. Alıcının kullanıcı kimliği yazılmaz (madde 10).
 - **Karar veren:** Murat Arslan
 - **İlgili:** [ADR-0002](0002-servis-sinirlari-ve-veri-sahipligi.md), [ADR-0005](0005-gercek-zamanli-iletisim-ve-chat.md) (bu ADR "Bildirimler" bölümünü uygular), [ADR-0006](0006-dagitim-ve-ortamlar.md), [ADR-0009](0009-veri-modelinin-servislere-dagilimi.md) (`push_tokens`), [ADR-0011](0011-guvenlik-ilkesi-ihlal-varsayimi.md), [ADR-0015](0015-veritabani-rolleri.md), [ADR-0018](0018-birebir-mesaj-e2e-sunucu-tarafi.md) (cihaz = oturum); issue #134
 - **Kaynak:** Notion: Veri Modeli (taslak v14) "Bildirimler", "Senaryo Kuralları → Bildirimler"
@@ -226,8 +233,10 @@ Saatlik `push-retention` işi.
 
 Push token'ı, FCM erişim token'ı, servis hesabı anahtarı, imzalı JWT ve
 FCM cevap gövdesi log'a, metriğe, olaya ve hata mesajına girmez. Log
-yalnızca sayılar, HTTP durum kodu ve FCM hata kodunu (`UNREGISTERED` gibi)
-taşır. Bu, sahte FCM sunucusuyla tüm yolları log yakalayarak geçen bir
+yalnızca sayılar, platform/tür, HTTP durum kodu, FCM hata kodunu
+(`UNREGISTERED` gibi) ve gövdeden yalnızca `fieldViolations.field` yolunu
+(biçimi denetlenerek; `description` ve `message` asla) taşır. Alıcının
+kullanıcı kimliği yazılmaz; iş bildirim kimliğiyle tanınır. Bu, sahte FCM sunucusuyla tüm yolları log yakalayarak geçen bir
 testle sabittir.
 
 ## Gerekçe

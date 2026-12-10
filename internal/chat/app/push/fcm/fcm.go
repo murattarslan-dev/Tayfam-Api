@@ -212,19 +212,24 @@ func classify(status int, raw []byte) *push.SendError {
 		} `json:"error"`
 	}
 	_ = json.Unmarshal(raw, &r)
-	code, tokenField := r.Error.Status, false
+	code, field, tokenField := r.Error.Status, "", false
 	for _, d := range r.Error.Details {
 		if strings.HasSuffix(d.Type, "google.firebase.fcm.v1.FcmError") && d.ErrorCode != "" {
 			code = d.ErrorCode
 		}
 		for _, v := range d.FieldViolations {
-			if v.Field == "message.token" || v.Field == "message.fid" {
-				tokenField = true
+			switch {
+			case v.Field == "message.token" || v.Field == "message.fid":
+				field, tokenField = v.Field, true
+			case field == "":
+				field = safeField(v.Field)
 			}
 		}
 	}
 	code = safeCode(code)
-	e := &push.SendError{Status: status, Code: code}
+	// Only status, errorCode and a field path leave the body; never its
+	// messages or descriptions, which may echo input.
+	e := &push.SendError{Status: status, Code: code, Field: field}
 	switch {
 	case code == "UNREGISTERED", code == "SENDER_ID_MISMATCH", status == http.StatusNotFound:
 		e.Kind = push.InvalidToken
@@ -247,6 +252,17 @@ var codePattern = regexp.MustCompile(`^[A-Z_]{1,40}$`)
 // that could echo input).
 func safeCode(s string) string {
 	if codePattern.MatchString(s) {
+		return s
+	}
+	return ""
+}
+
+var fieldPattern = regexp.MustCompile(`^[a-z][A-Za-z0-9_.]{0,79}$`)
+
+// safeField keeps a field violation's path only if it looks like one (e.g.
+// message.android.ttl).
+func safeField(s string) string {
+	if fieldPattern.MatchString(s) {
 		return s
 	}
 	return ""

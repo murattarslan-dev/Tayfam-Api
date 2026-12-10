@@ -187,18 +187,21 @@ func TestErrorsAreClassified(t *testing.T) {
 		r     fcmtest.Response
 		kind  push.ErrorKind
 		code  string
+		field string
 		after time.Duration
 	}{
-		"kayıtsız":         {fcmtest.Unregistered, push.InvalidToken, "UNREGISTERED", 0},
-		"geçersiz token":   {fcmtest.BadToken, push.InvalidToken, "INVALID_ARGUMENT", 0},
-		"geçersiz FID":     {fcmtest.BadFID, push.InvalidToken, "INVALID_ARGUMENT", 0},
-		"bozuk içerik":     {fcmtest.BadPayload, push.Rejected, "INVALID_ARGUMENT", 0},
-		"başka gönderen":   {fcmtest.Mismatch, push.InvalidToken, "SENDER_ID_MISMATCH", 0},
-		"geçici":           {fcmtest.Unavailable, push.Transient, "UNAVAILABLE", 2 * time.Minute},
-		"kota":             {fcmtest.Quota, push.Transient, "QUOTA_EXCEEDED", 0},
-		"APNs kimliği":     {fcmtest.APNsAuth, push.Rejected, "THIRD_PARTY_AUTH_ERROR", 0},
-		"gövdesiz 500":     {fcmtest.Response{Status: 500}, push.Transient, "", 0},
-		"metin yansıtması": {fcmtest.Response{Status: 400, Body: `{"error":{"status":"tok:secret yansıdı"}}`}, push.Rejected, "", 0},
+		"kayıtsız":         {fcmtest.Unregistered, push.InvalidToken, "UNREGISTERED", "", 0},
+		"geçersiz token":   {fcmtest.BadToken, push.InvalidToken, "INVALID_ARGUMENT", "message.token", 0},
+		"geçersiz FID":     {fcmtest.BadFID, push.InvalidToken, "INVALID_ARGUMENT", "message.fid", 0},
+		"bozuk içerik":     {fcmtest.BadPayload, push.Rejected, "INVALID_ARGUMENT", "message.android.ttl", 0},
+		"başka gönderen":   {fcmtest.Mismatch, push.InvalidToken, "SENDER_ID_MISMATCH", "", 0},
+		"geçici":           {fcmtest.Unavailable, push.Transient, "UNAVAILABLE", "", 2 * time.Minute},
+		"kota":             {fcmtest.Quota, push.Transient, "QUOTA_EXCEEDED", "", 0},
+		"APNs kimliği":     {fcmtest.APNsAuth, push.Rejected, "THIRD_PARTY_AUTH_ERROR", "", 0},
+		"gövdesiz 500":     {fcmtest.Response{Status: 500}, push.Transient, "", "", 0},
+		"metin yansıtması": {fcmtest.Response{Status: 400, Body: `{"error":{"status":"tok:secret yansıdı"}}`}, push.Rejected, "", "", 0},
+		"alan yansıtması": {fcmtest.Response{Status: 400, Body: `{"error":{"status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.BadRequest","fieldViolations":[{"field":"tok:secret yansıdı","description":"tok:secret"}]}]}}`},
+			push.Rejected, "INVALID_ARGUMENT", "", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := fcmtest.New(t)
@@ -209,7 +212,7 @@ func TestErrorsAreClassified(t *testing.T) {
 			if !errors.As(err, &se) {
 				t.Fatalf("hata = %v", err)
 			}
-			if se.Kind != tc.kind || se.Code != tc.code || se.RetryAfter != tc.after || se.Status != tc.r.Status {
+			if se.Kind != tc.kind || se.Code != tc.code || se.Field != tc.field || se.RetryAfter != tc.after || se.Status != tc.r.Status {
 				t.Fatalf("sınıf = %+v", se)
 			}
 			// Neither the token nor the access token appears in the error.
