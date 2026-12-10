@@ -58,6 +58,7 @@ yerine yenisi yazılır ve eskisinin durumu "Yerine geçildi: ADR-XXXX" olur.
 | [0048](0048-davranis-sinyalleri.md) | Davranış sinyalleri günlük işi (behavior_flags) | Önerildi |
 | [0049](0049-delil-dondurma.md) | Delil dondurma (legal_holds) ve yetkili makam kaydı | Önerildi |
 | [0050](0050-katalog-etiketlerinde-ingilizce.md) | Katalog etiketlerinde İngilizce (`tr` + `en` zorunlu, yerinde güncelleme) | Kabul edildi |
+| [0051](0051-panelden-test-push.md) | Panelden test push'u (chat `AdminService`) | Kabul edildi |
 
 Ürün kararları (kavram modeli, özellikler, KVKK metni, platform yönetim
 paneli) claude.ai "Tayfam" projesinin `tayfam/` dokümanlarındadır (2026-11-26'ya

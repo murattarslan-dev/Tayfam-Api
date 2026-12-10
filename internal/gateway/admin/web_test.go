@@ -386,6 +386,7 @@ func changes() map[string]url.Values {
 		"/tayfalar/" + tayfaID + "/rol":                  r("uye", memberID, "rol", "yonetici"),
 		"/kullanicilar":                                  {"q": {"Ayşe"}},
 		"/kullanicilar/" + memberID + "/oturumlar":       r(),
+		"/kullanicilar/" + memberID + "/test-push":       {},
 		"/kullanicilar/" + memberID + "/yaptirim":        r("tur", "aski", "sure", "7"),
 		"/kullanicilar/" + memberID + "/yaptirim-kaldir": r(),
 		"/sikayetler/" + reportID + "/karar":             r("karar", "kaldir"),
@@ -675,7 +676,7 @@ func TestChangeNeedsRecentSignIn(t *testing.T) {
 	}
 	e.adminTok = tok
 	for path, v := range changes() {
-		if path == "/kullanicilar" { // a search, not a change
+		if path == "/kullanicilar" || strings.HasSuffix(path, "/test-push") { // a search and a test push, not changes
 			continue
 		}
 		e.resetCalls()

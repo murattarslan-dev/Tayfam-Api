@@ -24,6 +24,15 @@ var (
 	ErrUnavailable = errors.New("core yanıt vermedi")
 )
 
+// Platform administration (AdminService; T-75).
+var (
+	// ErrNotPlatformAdmin: identity says the admin token's user is not (or
+	// no longer) a platform administrator.
+	ErrNotPlatformAdmin = errors.New("platform yöneticisi değil")
+	// ErrPushDisabled: no FCM service account; nothing can be sent.
+	ErrPushDisabled = errors.New("push kapalı")
+)
+
 // ValidationError reports a request field that failed validation. Field is
 // the request field name as written in the proto; the rejected value is
 // never kept.

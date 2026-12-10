@@ -78,6 +78,7 @@ type env struct {
 	core     *fakeCore
 	users    *fakeUsers
 	audit    *fakeAudit
+	chat     *fakeChat
 	// signingKey signs further admin tokens (old sign-ins).
 	signingKey auth.SigningKey
 	// cfg is the router's configuration (handler builds variants).
@@ -123,13 +124,14 @@ func setup(t *testing.T) *env {
 		signingKey: key}
 	shared := &calls{}
 	e.core, e.users, e.audit = newFakeCore(shared), newFakeUsers(shared), newFakeAudit(shared)
+	e.chat = &fakeChat{calls: shared}
 	e.access = c.Token(t, satest.Spec{Alg: "RS256", Claims: map[string]any{
 		"iss": "https://" + team, "aud": []string{aud}, "sub": "cf-1", "email": accessTo, "type": "app",
 		"iat": now.Unix(), "exp": now.Add(8 * time.Hour).Unix(),
 	}})
 	e.cfg = Config{
 		Host: host, Access: av, Admin: adminV, Identity: e.identity,
-		Core: e.core, Users: e.users, Audit: e.audit, GoogleClientID: googleClient,
+		Core: e.core, Users: e.users, Audit: e.audit, Chat: e.chat, GoogleClientID: googleClient,
 		Log: slog.New(slog.NewJSONHandler(e.logs, nil)), SignInLimit: ratelimit.New(60, 60),
 	}
 	e.h, err = NewHandler(e.cfg)
@@ -361,7 +363,7 @@ func TestSignInRefusals(t *testing.T) {
 func TestSignInRateLimited(t *testing.T) {
 	e := setup(t)
 	e.h, _ = NewHandler(Config{Host: host, Access: mustAccess(t, e.cluster), Admin: noAdmin{}, Identity: e.identity,
-		Core: e.core, Users: e.users, Audit: e.audit, GoogleClientID: googleClient, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), SignInLimit: ratelimit.New(1, 1)})
+		Core: e.core, Users: e.users, Audit: e.audit, Chat: e.chat, GoogleClientID: googleClient, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), SignInLimit: ratelimit.New(1, 1)})
 	nonce := &http.Cookie{Name: NonceCookie, Value: strings.Repeat("n", 43)}
 	var last int
 	for range 3 {
@@ -480,7 +482,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			t.Errorf("sözleşmedeki %s %s sunulmuyor (%d)", m[1], path, w.Code)
 		}
 	}
-	if ops != 48 {
+	if ops != 49 {
 		t.Fatalf("sözleşmede %d işlem bulundu", ops)
 	}
 
