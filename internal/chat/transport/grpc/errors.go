@@ -122,6 +122,9 @@ func errorStatus(ctx context.Context, log *slog.Logger, err error) error {
 			"missing_device_ids": strings.Join(changed.Missing, ","), "stale_device_ids": strings.Join(changed.Stale, ","),
 		})
 	}
+	if errors.Is(err, apperr.ErrNotPlatformAdmin) {
+		return status.Error(codes.Unauthenticated, msgUnauthenticated)
+	}
 	if errors.Is(err, apperr.ErrSessionEnded) {
 		// The session ended; its token may still be valid for a while.
 		return status.Error(codes.Unauthenticated, msgUnauthenticated)
@@ -130,7 +133,7 @@ func errorStatus(ctx context.Context, log *slog.Logger, err error) error {
 		return reasonStatus(code, reason, nil)
 	}
 	switch {
-	case errors.Is(err, apperr.ErrUnavailable), errors.Is(err, apperr.ErrChannelsUnavailable):
+	case errors.Is(err, apperr.ErrUnavailable), errors.Is(err, apperr.ErrChannelsUnavailable), errors.Is(err, apperr.ErrPushDisabled):
 		return status.Error(codes.Unavailable, msgRejected)
 	case errors.Is(err, context.Canceled):
 		return status.Error(codes.Canceled, msgRejected)

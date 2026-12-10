@@ -46,6 +46,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	chatv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/chat/v1"
 	corev1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1"
 	identityv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/identity/v1"
 	"github.com/murattarslan-dev/tayfam-api/internal/gateway/app/clientversion"
@@ -95,6 +96,9 @@ type UserAdminClient = identityv1.AdminUserServiceClient
 // AuditAdminClient is identity's AdminAuditService (issue #110).
 type AuditAdminClient = identityv1.AdminAuditServiceClient
 
+// ChatAdminClient is chat's AdminService (T-75: test push).
+type ChatAdminClient = chatv1.AdminServiceClient
+
 // Config configures the admin router.
 type Config struct {
 	// Host is the panel's host name, e.g. admin.tayfam.app.
@@ -105,6 +109,7 @@ type Config struct {
 	Core     CoreAdminClient
 	Users    UserAdminClient
 	Audit    AuditAdminClient
+	Chat     ChatAdminClient
 	// GoogleClientID is the OAuth client of the panel's Google sign-in. It
 	// must be one of identity's GOOGLE_CLIENT_IDS and list
 	// https://<Host>/auth/google/callback as a redirect URI. Not secret.
@@ -124,7 +129,7 @@ type Config struct {
 // NewHandler returns the admin router. Every field of cfg is required.
 func NewHandler(cfg Config) (http.Handler, error) {
 	if cfg.Host == "" || cfg.Access == nil || cfg.Admin == nil || cfg.Identity == nil || cfg.Core == nil ||
-		cfg.Users == nil || cfg.Audit == nil || cfg.GoogleClientID == "" || cfg.Log == nil || cfg.SignInLimit == nil {
+		cfg.Users == nil || cfg.Audit == nil || cfg.Chat == nil || cfg.GoogleClientID == "" || cfg.Log == nil || cfg.SignInLimit == nil {
 		return nil, errors.New("admin: eksik yapılandırma")
 	}
 	if cfg.Now == nil {
@@ -164,6 +169,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	page("GET /kullanicilar", h.users)
 	change("POST /kullanicilar", h.searchUsers)
 	page("GET /kullanicilar/{id}", h.user)
+	change("POST /kullanicilar/{id}/test-push", h.testPush)
 	change("POST /kullanicilar/{id}/oturumlar", h.revokeSessions)
 	change("POST /kullanicilar/{id}/yaptirim", h.sanctionUser)
 	change("POST /kullanicilar/{id}/yaptirim-kaldir", h.liftSanction)

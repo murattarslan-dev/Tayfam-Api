@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package tayfam.chat.v1;
+
+// AdminService is the platform administration panel's view of chat
+// (ADR-0008; T-75, ADR-0019 revision 2026-12-10).
+//
+// Authentication: every method accepts only an admin token (typ admin+jwt,
+// aud tayfam-admin; auth.Guard admin path). App and service tokens are
+// UNAUTHENTICATED. Before anything else chat asks identity, with the same
+// admin token, whether the caller is still a platform administrator
+// (AdminAuthService.GetAdmin); if not, UNAUTHENTICATED.
+//
+// Nothing here returns a push token, message content or a notification.
+service AdminService {
+  // SendTestPush sends one contentless test push to each push token of a
+  // user, one by one, and returns what FCM answered for each. Nothing is
+  // deleted or queued: a token FCM calls invalid stays (the regular worker
+  // removes it on its next send). The push carries type "test" and the
+  // translation keys push_test_title / push_test_body; no text.
+  //
+  // Errors: INVALID_ARGUMENT for a malformed user_id; UNAVAILABLE when
+  // push is not configured (no FCM service account).
+  rpc SendTestPush(SendTestPushRequest) returns (SendTestPushResponse);
+}
+
+message SendTestPushRequest {
+  // The user whose tokens are tried (UUID).
+  string user_id = 1;
+}
+
+message SendTestPushResponse {
+  // One per push token of the user, oldest registration first; empty when
+  // the user has none.
+  repeated TestPushResult results = 1;
+}
+
+// TestPushResult is FCM's answer for one token. The token itself is never
+// returned: only its first six characters, to tell devices apart.
+message TestPushResult {
+  // android or ios.
+  string platform = 1;
+  // registration_token or fid (ADR-0036).
+  string token_type = 2;
+  // The token's first six characters.
+  string token_prefix = 3;
+  // sent, invalid_token (the regular worker would delete it), rejected or
+  // transient.
+  string outcome = 4;
+  // FCM's HTTP status; 200 when sent, 0 when no answer arrived (network).
+  int32 http_status = 5;
+  // FCM's error code (errorCode, else status), e.g. UNREGISTERED.
+  string error_code = 6;
+  // The path of the field FCM refused, e.g. message.fid.
+  string error_field = 7;
+}

@@ -5,7 +5,7 @@
 openapi: 3.1.0
 info:
   title: Tayfam Platform Yönetim Paneli
-  version: 0.5.0
+  version: 0.6.0
   description: |
     1. aşama: erişim katmanı (`/auth/*` JSON uçları). 3. aşama: sunucuda
     render edilen panel sayfaları (`text/html`, aşağıda "Sayfalar"). Sayfalar
@@ -349,6 +349,34 @@ paths:
         "200": { $ref: "#/components/responses/Page" }
         "303": { description: /giris }
         "404": { $ref: "#/components/responses/Page" }
+
+  /kullanicilar/{id}/test-push:
+    post:
+      operationId: adminSendTestPush
+      summary: Kullanıcının her push token'ına içeriksiz test push'u gönderir (T-75)
+      description: |
+        chat `AdminService.SendTestPush`'u çağırır ve sonucu aynı sayfada
+        tablo olarak gösterir: token başına platform, tür (`registration_token`
+        | `fid`), token'ın ilk 6 karakteri, sonuç (`sent`, `invalid_token`,
+        `rejected`, `transient`), FCM'in HTTP durumu, hata kodu ve
+        reddedilen alan. Token'ın tamamı hiçbir yerde gösterilmez; hiçbir
+        token silinmez. CSRF denetimli; veri değiştirmediği için gerekçe ve
+        yeniden giriş istemez. Push yapılandırılmamışsa `503`.
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf]
+              properties:
+                csrf: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Page" }
+        "303": { description: /giris }
+        "403": { $ref: "#/components/responses/Page" }
+        "404": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
 
   /kullanicilar/{id}/oturumlar:
     post:

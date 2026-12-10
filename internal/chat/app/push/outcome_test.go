@@ -2,10 +2,12 @@ package push_test
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push"
 	"github.com/murattarslan-dev/tayfam-api/internal/chat/app/push/fcm/fcmtest"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -132,4 +134,63 @@ func TestOutcomeIsLogged(t *testing.T) {
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+// The panel's test push (T-75) goes to every token of the user, even while
+// online, reports FCM's answer per token with a six-character prefix,
+// deletes nothing, queues nothing and logs no token or user.
+func TestSendTest(t *testing.T) {
+	e := setup(t, true)
+	u := id.New()
+	must(t, e.svc.Register(ctx, caller(u), push.PlatformAndroid, "fidSECRETgone", push.TokenTypeFID))
+	must(t, e.svc.Register(ctx, caller(u), push.PlatformIOS, "tok:SECRETok", push.TokenTypeRegistration))
+	e.fcm.Answer("fidSECRETgone", fcmtest.Unregistered)
+	e.pres.online[u] = true
+	rs, err := e.svc.SendTest(ctx, u)
+	must(t, err)
+	if len(rs) != 2 {
+		t.Fatalf("sonuçlar = %+v", rs)
+	}
+	got := map[string]push.TestResult{}
+	for _, r := range rs {
+		got[r.Platform] = r
+	}
+	a, i := got[push.PlatformAndroid], got[push.PlatformIOS]
+	if a.TokenPrefix != "fidSEC" || a.TokenType != push.TokenTypeFID || a.Outcome != "invalid_token" || a.Status != 404 || a.Code != "UNREGISTERED" {
+		t.Fatalf("android = %+v", a)
+	}
+	if i.TokenPrefix != "tok:SE" || i.Outcome != push.TestSent || i.Status != 200 || i.Code != "" {
+		t.Fatalf("ios = %+v", i)
+	}
+	if len(e.tokens(t, u)) != 2 || e.queued(t) != 0 {
+		t.Fatal("test push token sildi ya da iş bıraktı")
+	}
+	sent := e.fcm.Sent()
+	if len(sent) != 2 {
+		t.Fatalf("gönderilen = %v", sent)
+	}
+	for _, m := range sent {
+		d := m["data"].(map[string]any)
+		if d["type"] != push.TypeTest || d["notification_id"] == "" || len(d) != 4 {
+			t.Fatalf("veri = %v", d)
+		}
+	}
+	logs := e.log.String()
+	if !strings.Contains(logs, `"msg":"test push"`) {
+		t.Fatalf("log yok: %s", logs)
+	}
+	for _, bad := range []string{"SECRET", u.String()} {
+		if strings.Contains(logs, bad) {
+			t.Fatalf("log %q içeriyor:\n%s", bad, logs)
+		}
+	}
+	// A user without tokens: no results, no error.
+	if rs, err := e.svc.SendTest(ctx, id.New()); err != nil || len(rs) != 0 {
+		t.Fatalf("token'sız: %v %v", rs, err)
+	}
+	// Push not configured.
+	off := setup(t, false)
+	if _, err := off.svc.SendTest(ctx, u); !errors.Is(err, apperr.ErrPushDisabled) {
+		t.Fatalf("kapalı: %v", err)
+	}
 }

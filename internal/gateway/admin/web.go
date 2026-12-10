@@ -42,6 +42,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	chatv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/chat/v1"
 	corev1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/core/v1"
 	identityv1 "github.com/murattarslan-dev/tayfam-api/gen/tayfam/identity/v1"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/auth"
@@ -69,7 +70,7 @@ const (
 
 func parseTemplates() (map[string]*template.Template, error) {
 	// The page templates; each is parsed with layout.html.
-	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "reports", "report", "audit", "discover", "catalog", "catalog_form", "moderation", "behavior", "legalholds"}
+	pageNames := []string{"login", "continue", "error", "dashboard", "tayfas", "tayfa", "users", "user", "testpush", "reports", "report", "audit", "discover", "catalog", "catalog_form", "moderation", "behavior", "legalholds"}
 	out := make(map[string]*template.Template, len(pageNames))
 	for _, name := range pageNames {
 		t, err := template.New("layout.html").Funcs(templateFuncs()).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
@@ -677,6 +678,32 @@ func (h *handlers) user(w http.ResponseWriter, r *http.Request) {
 	p := h.newPage(w, r, "kullanicilar", u.GetUser().GetDisplayName())
 	p.Data = userData{User: u, Tayfas: t.GetTayfas(), Durations: suspensionDurations()}
 	h.render(w, r, http.StatusOK, "user", p)
+}
+
+type testPushData struct {
+	UserID  string
+	Results []*chatv1.TestPushResult
+}
+
+// testPush sends a contentless test push to each push token of the user
+// and shows FCM's answer per token (T-75; chat AdminService). It changes
+// no data, so it needs CSRF but no reason or recent sign-in. The page
+// shows each token's first six characters only.
+func (h *handlers) testPush(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.pathID(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := sessionFrom(r.Context()).upstream(r.Context())
+	defer cancel()
+	resp, err := h.cfg.Chat.SendTestPush(ctx, &chatv1.SendTestPushRequest{UserId: id})
+	if err != nil {
+		h.failedPage(w, r, err)
+		return
+	}
+	p := h.newPage(w, r, "kullanicilar", "Test push'u")
+	p.Data = testPushData{UserID: id, Results: resp.GetResults()}
+	h.render(w, r, http.StatusOK, "testpush", p)
 }
 
 func (h *handlers) revokeSessions(w http.ResponseWriter, r *http.Request) {

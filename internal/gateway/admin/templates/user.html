@@ -36,6 +36,14 @@
 {{if not .Data.User.User.Deleted}}
 {{$id := .Data.User.User.UserId}}
 <h2>İşlemler</h2>
+<div class="card">
+<h3>Test push'u gönder</h3>
+<p class="hint">Kullanıcının her cihazına içeriksiz bir test bildirimi gider ve FCM'in her token için cevabı gösterilir. Token silinmez; gerekçe istemez.</p>
+<form method="post" action="/kullanicilar/{{$id}}/test-push">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <button type="submit">Test push'u gönder</button>
+</form>
+</div>
 {{template "reauth" .}}
 <div class="card">
 <h3>Tüm oturumları kapat</h3>

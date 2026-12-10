@@ -191,7 +191,7 @@ func setup(rt *service.Runtime) error {
 		deps.Core.ProfileDetails = identityv1.NewProfileServiceClient(conn)
 	}
 	adminHost := rt.Config.String("ADMIN_HOST", "admin.tayfam.app")
-	panel, err := adminRouter(rt, adminHost, conns["identity"], conns["core"], trustCF, versions)
+	panel, err := adminRouter(rt, adminHost, conns["identity"], conns["core"], conns["chat"], trustCF, versions)
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func setup(rt *service.Runtime) error {
 // nil and the admin host answers 404, so the panel never runs without
 // Cloudflare Access in front of it. One without the other stops the
 // service.
-func adminRouter(rt *service.Runtime, host string, identity, core *grpc.ClientConn, trustCF bool, versions clientversion.Policy) (http.Handler, error) {
+func adminRouter(rt *service.Runtime, host string, identity, core, chat *grpc.ClientConn, trustCF bool, versions clientversion.Policy) (http.Handler, error) {
 	team := rt.Config.String("CF_ACCESS_TEAM_DOMAIN", "")
 	aud := rt.Config.String("CF_ACCESS_AUD", "")
 	if team == "" && aud == "" {
@@ -221,8 +221,8 @@ func adminRouter(rt *service.Runtime, host string, identity, core *grpc.ClientCo
 	if team == "" || aud == "" {
 		return nil, errors.New("CF_ACCESS_TEAM_DOMAIN ve CF_ACCESS_AUD birlikte verilmeli")
 	}
-	if identity == nil || core == nil {
-		return nil, errors.New("yönetim paneli IDENTITY_GRPC_ADDR ve CORE_GRPC_ADDR gerektirir")
+	if identity == nil || core == nil || chat == nil {
+		return nil, errors.New("yönetim paneli IDENTITY_GRPC_ADDR, CORE_GRPC_ADDR ve CHAT_GRPC_ADDR gerektirir")
 	}
 	issuer := rt.Config.Required("AUTH_ISSUER")
 	googleClient := rt.Config.Required("ADMIN_GOOGLE_CLIENT_ID")
@@ -246,10 +246,12 @@ func adminRouter(rt *service.Runtime, host string, identity, core *grpc.ClientCo
 	}
 	return admin.NewHandler(admin.Config{
 		Host: host, Access: access, Admin: adminV,
-		Identity:            identityv1.NewAdminAuthServiceClient(identity),
-		Core:                corev1.NewAdminServiceClient(core),
-		Users:               identityv1.NewAdminUserServiceClient(identity),
-		Audit:               identityv1.NewAdminAuditServiceClient(identity),
+		Identity: identityv1.NewAdminAuthServiceClient(identity),
+		Core:     corev1.NewAdminServiceClient(core),
+		Users:    identityv1.NewAdminUserServiceClient(identity),
+		Audit:    identityv1.NewAdminAuditServiceClient(identity),
+		// Test push'u (T-75): chat token başına FCM'in cevabını döner.
+		Chat:                chatv1.NewAdminServiceClient(chat),
 		GoogleClientID:      googleClient,
 		Log:                 rt.Log,
 		TrustCFConnectingIP: trustCF,
