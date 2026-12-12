@@ -100,9 +100,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # setup-go burada yok: govulncheck-action Go'yu kendi kurar ve önbelleği
+      # kendi açar; ikinci açma tar "File exists" hatasıyla işi düşürüyordu.
       - name: govulncheck
         uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
         with:
