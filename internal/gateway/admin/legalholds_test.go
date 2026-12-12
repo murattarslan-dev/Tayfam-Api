@@ -156,3 +156,38 @@ func TestLegalHoldPage(t *testing.T) {
 		t.Fatal("delil işlemlerinin adı yok")
 	}
 }
+
+// TestRiskySelectsStartEmpty: the legal hold category and the report
+// decision start on an empty choice, so a hold or a decision is never sent
+// with an option the admin did not pick; the server rejects the empty value.
+func TestRiskySelectsStartEmpty(t *testing.T) {
+	e := setup(t)
+	pages := map[string][]string{
+		"/sikayetler/" + reportID: {`<option value="" selected disabled>Kategori seçin</option>`, `<option value="" selected disabled>Karar seçin</option>`},
+		"/tayfalar/" + tayfaID:    {`<option value="" selected disabled>Kategori seçin</option>`},
+	}
+	for path, wants := range pages {
+		w := e.do(e.page(path))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
+		for _, want := range wants {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Errorf("%s: %q yok", path, want)
+			}
+		}
+	}
+	e.resetCalls()
+	for path, v := range map[string]url.Values{
+		"/delil/sikayet/" + reportID:         {"kategori": {""}, "gerekce": {goodReason}},
+		"/delil/tayfa/" + tayfaID:            {"kategori": {""}, "gerekce": {goodReason}},
+		"/sikayetler/" + reportID + "/karar": {"karar": {""}, "gerekce": {goodReason}},
+	} {
+		e.do(e.form(path, v))
+	}
+	for _, c := range e.upstreamCalls() {
+		if c == "PlaceLegalHold" || c == "DecideReport" {
+			t.Errorf("boş seçimle %s çağrıldı", c)
+		}
+	}
+}
