@@ -44,11 +44,12 @@
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <label for="karar">Karar</label>
   <select id="karar" name="karar" required>
+    <option value="" selected disabled>Karar seçin</option>
     {{range .Data.Decisions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
   </select>
   <p class="hint">Banla: kullanıcının tüm oturumları kapanır, girişi engellenir, içerikleri gizlenir (silinmez).</p>
   {{template "reason" "karar"}}
-  <button type="submit" class="danger">Kararı kaydet</button>
+  <button type="submit">Kararı kaydet</button>
 </form>
 </div>
 {{end}}
@@ -60,6 +61,7 @@
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <label for="kategori-delil">Kategori</label>
   <select id="kategori-delil" name="kategori" required>
+    <option value="" selected disabled>Kategori seçin</option>
     <option value="cocuk-guvenligi">Çocuk/genç güvenliği</option>
     <option value="siddet">Gerçek şiddet tehdidi</option>
     <option value="suc">Açık suç şüphesi (uyuşturucu ticareti, fuhşa aracılık, kumar organizasyonu)</option>
