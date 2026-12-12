@@ -179,8 +179,8 @@ func TestRiskySelectsStartEmpty(t *testing.T) {
 	}
 	e.resetCalls()
 	for path, v := range map[string]url.Values{
-		"/delil/sikayet/" + reportID:        {"kategori": {""}, "gerekce": {goodReason}},
-		"/delil/tayfa/" + tayfaID:           {"kategori": {""}, "gerekce": {goodReason}},
+		"/delil/sikayet/" + reportID:         {"kategori": {""}, "gerekce": {goodReason}},
+		"/delil/tayfa/" + tayfaID:            {"kategori": {""}, "gerekce": {goodReason}},
 		"/sikayetler/" + reportID + "/karar": {"karar": {""}, "gerekce": {goodReason}},
 	} {
 		e.do(e.form(path, v))
