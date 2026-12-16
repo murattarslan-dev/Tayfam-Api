@@ -220,6 +220,76 @@ func TestModerationFlagTargets(t *testing.T) {
 	}
 }
 
+// TestModerationFlagPollTag (T-59; ADR-0047 "Ek: anket seçenekleri ve
+// Soru-Cevap etiketleri"): a tayfa poll's flag shows its options in order,
+// a tag's flag its name; a deleted poll is marked, a purged tag is listed
+// without text. Deciding names the flag's tayfa in the audit entry.
+func TestModerationFlagPollTag(t *testing.T) {
+	e := setup(t)
+	must(t, e.svc.AddModerationTerm(ctx, e.claims, "portakal", "word", "other", reason))
+	c := e.crew(t)
+	q := store.New(e.pool)
+	fixture := func(sql string, args ...any) {
+		t.Helper()
+		_, err := e.super.Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	poll, deleted, tag := id.New(), id.New(), id.New()
+	// A poll and its options in one statement: a poll needs two options
+	// by the end of its transaction. Written out of order: the panel shows
+	// them by position.
+	fixture(`WITH p AS (INSERT INTO polls (id, tayfa_id, question, created_at) VALUES ($1, $2, 'Ne yiyelim?', now() - interval '1 hour') RETURNING id)
+		INSERT INTO poll_options (id, poll_id, text, position)
+		SELECT gen_random_uuid(), p.id, o.text, o.position FROM p, (VALUES ('Elma', 2), ('Portakal', 0), ('Armut', 1)) AS o (text, position)`,
+		poll.PG(), c.tayfa.PG())
+	fixture(`WITH p AS (INSERT INTO polls (id, tayfa_id, question, created_at, deleted_at) VALUES ($1, $2, 'Silinen', now() - interval '1 hour', now()) RETURNING id)
+		INSERT INTO poll_options (id, poll_id, text, position)
+		SELECT gen_random_uuid(), p.id, o.text, o.position FROM p, (VALUES ('Portakal', 0), ('Elma', 1)) AS o (text, position)`,
+		deleted.PG(), c.tayfa.PG())
+	fixture(`INSERT INTO tags (id, tayfa_id, name, name_normalized) VALUES ($1, $2, 'Portakal', 'portakal')`, tag.PG(), c.tayfa.PG())
+
+	at := e.now
+	for _, x := range []struct {
+		target moderation.Target
+		text   string
+	}{
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetPoll, ID: poll}, "Portakal"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetPoll, ID: deleted}, "Portakal"},
+		{moderation.Target{Tayfa: c.tayfa, Kind: moderation.TargetTag, ID: tag}, "Portakal"},
+	} {
+		at = at.Add(time.Second)
+		must(t, moderation.Check(ctx, q, x.target, at, x.text))
+	}
+	fixture(`DELETE FROM tags WHERE id = $1`, tag.PG())
+
+	flags, err := e.svc.ListModerationFlags(ctx, e.claims)
+	must(t, err)
+	if len(flags) != 3 {
+		t.Fatalf("kuyruk = %+v", flags)
+	}
+	p, d, g := flags[0], flags[1], flags[2]
+	if p.TargetType != moderation.TargetPoll || p.TargetID != poll || p.TayfaID != c.tayfa || p.EventID != (id.ID{}) || p.TargetDeleted ||
+		!slices.Equal(p.Texts, []ModerationText{{"option", "Portakal"}, {"option", "Armut"}, {"option", "Elma"}}) ||
+		!slices.Equal(p.MatchedTerms, []string{"portakal"}) {
+		t.Fatalf("anket = %+v", p)
+	}
+	if d.TargetType != moderation.TargetPoll || !d.TargetDeleted || len(d.Texts) != 2 {
+		t.Fatalf("silinmiş anket = %+v", d)
+	}
+	if g.TargetType != moderation.TargetTag || g.TargetID != tag || !g.TargetDeleted || len(g.Texts) != 0 {
+		t.Fatalf("kalıcı silinmiş etiket = %+v", g)
+	}
+
+	must(t, e.svc.DecideModerationFlag(ctx, e.claims, p.ID, FlagCleared, reason))
+	must(t, e.svc.DecideModerationFlag(ctx, e.claims, g.ID, FlagCleared, reason))
+	a := e.audits(t)
+	for _, m := range a[len(a)-2:] {
+		if m["action"] != ActionFlagCleared || m["target_type"] != "tayfa" || m["target_id"] != c.tayfa.String() {
+			t.Fatalf("karar denetim olayı = %v", m)
+		}
+	}
+}
+
 // TestModerationFlagFields pins what a flag shows the panel: the flagged
 // item's text and nothing else of the tayfa (ADR-0047 "Ek: ikinci aşama").
 // A new field must be added here on purpose.

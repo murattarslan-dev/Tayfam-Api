@@ -80,3 +80,69 @@ func TestModerationFlagTargetsMigration(t *testing.T) {
 	}
 	must(exec(up))
 }
+
+// 00078 (issue #416, ADR-0047 "Ek: anket seçenekleri ve Soru-Cevap
+// etiketleri") adds a tayfa poll's options ('poll') and a Soru-Cevap tag
+// ('tag'): both need a tayfa and no event. Down deletes their flags.
+func TestModerationFlagPollTagMigration(t *testing.T) {
+	pool, _ := setup(t)
+	admin := adminOf(t, pool)
+	ctx := context.Background()
+	up, down := migrationParts(t, coredb.Migrations(), "00078_moderation_flag_poll_tag.sql")
+	tayfa := newTayfa(t, pool, id.New(), tayfaOpts{})
+	ev, err := insertEvent(ctx, pool, tayfa, "fishing", "in_person", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(sql string, args ...any) error {
+		t.Helper()
+		_, err := admin.Exec(ctx, sql, args...)
+		return err
+	}
+	count := func() int {
+		t.Helper()
+		var n int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM moderation_flags`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	insert := `INSERT INTO moderation_flags (id, target_type, target_id, tayfa_id, event_id, categories) VALUES ($1, $2, $3, $4, $5, ARRAY['other'])`
+	for _, c := range []struct {
+		name  string
+		kind  string
+		tayfa any
+		event any
+		valid bool
+	}{
+		{"anket", "poll", tayfa.PG(), nil, true},
+		{"etiket", "tag", tayfa.PG(), nil, true},
+		{"tayfasız anket", "poll", nil, nil, false},
+		{"tayfasız etiket", "tag", nil, nil, false},
+		{"etkinlikli anket", "poll", tayfa.PG(), ev.PG(), false},
+		{"etkinlikli etiket", "tag", tayfa.PG(), ev.PG(), false},
+	} {
+		if err := exec(insert, id.New().PG(), c.kind, id.New().PG(), c.tayfa, c.event); (err == nil) != c.valid {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	if n := count(); n != 2 {
+		t.Fatalf("işaret sayısı: %d", n)
+	}
+	if err := exec(insert, id.New().PG(), "question", id.New().PG(), tayfa.PG(), nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := exec(down); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(); n != 1 {
+		t.Fatalf("geri almadan sonra işaret: %d (yalnızca soru kalmalı)", n)
+	}
+	if err := exec(insert, id.New().PG(), "poll", id.New().PG(), tayfa.PG(), nil); err == nil {
+		t.Fatal("geri almadan sonra 'poll' türü kabul edildi")
+	}
+	if err := exec(up); err != nil {
+		t.Fatal(err)
+	}
+}

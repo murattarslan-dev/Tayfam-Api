@@ -835,7 +835,7 @@ enum ModerationCategory {
 }
 
 // What a flag is about (ADR-0047; the second stage's kinds from TAYFA and
-// EVENT on).
+// EVENT on, T-59's from POLL on).
 enum ModerationTargetType {
   MODERATION_TARGET_TYPE_UNSPECIFIED = 0;
   // The tayfa's name and description.
@@ -860,12 +860,17 @@ enum ModerationTargetType {
   MODERATION_TARGET_TYPE_DAILY_ITEM = 11;
   // The home page countdown's title; its target_id is the tayfa's.
   MODERATION_TARGET_TYPE_HOME_COUNTDOWN = 12;
+  // A tayfa poll's options (field "option", in order); target_id is the
+  // poll's (T-59).
+  MODERATION_TARGET_TYPE_POLL = 13;
+  // A Soru-Cevap tag's name (T-59).
+  MODERATION_TARGET_TYPE_TAG = 14;
 }
 
 // One field of a flagged target's current text.
 message ModerationText {
   // The field: name, description, title, body, note, url, make, model,
-  // color, nickname, label, attribution.
+  // color, nickname, label, attribution, option.
   string field = 1;
   string text = 2;
 }

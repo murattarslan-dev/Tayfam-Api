@@ -82,3 +82,31 @@ func TestExpireModerationFlags(t *testing.T) {
 		}
 	}
 }
+
+// TestExpireModerationFlagsPollTag (T-59): a poll's and a tag's open flag
+// stays while its row does (a deleted, not yet purged poll included) and
+// closes as target_gone once the row is gone.
+func TestExpireModerationFlagsPollTag(t *testing.T) {
+	e := setup(t)
+	tf, _ := e.newTayfa(t)
+	poll, tag := id.New(), id.New()
+	e.exec(t, `WITH p AS (INSERT INTO polls (id, tayfa_id, question, created_at, deleted_at) VALUES ($1, $2, 'Hangi hafta?', $3, $3) RETURNING id)
+		INSERT INTO poll_options (id, poll_id, text, position)
+		SELECT gen_random_uuid(), p.id, o.text, o.position FROM p, (VALUES ('Bu hafta', 0), ('Gelecek hafta', 1)) AS o (text, position)`,
+		poll.PG(), tf.PG(), e.base.Add(-day))
+	e.exec(t, `INSERT INTO tags (id, tayfa_id, name, name_normalized) VALUES ($1, $2, 'Kamp', 'kamp')`, tag.PG(), tf.PG())
+
+	livePoll := e.modFlag(t, moderation.TargetPoll, poll, tf, "open", time.Time{})
+	liveTag := e.modFlag(t, moderation.TargetTag, tag, tf, "open", time.Time{})
+	gonePoll := e.modFlag(t, moderation.TargetPoll, id.New(), tf, "open", time.Time{})
+	goneTag := e.modFlag(t, moderation.TargetTag, id.New(), tf, "open", time.Time{})
+
+	run(t, "kelime işareti", e.at(t, 0).ExpireModerationFlags, 2)
+	for f, want := range map[id.ID]string{
+		livePoll: "open", liveTag: "open", gonePoll: moderation.FlagTargetGone, goneTag: moderation.FlagTargetGone,
+	} {
+		if got := e.modStatus(t, f); got != want {
+			t.Errorf("işaret %s: durum %s, beklenen %s", f, got, want)
+		}
+	}
+}

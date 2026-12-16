@@ -313,7 +313,7 @@ func (ModerationCategory) EnumDescriptor() ([]byte, []int) {
 }
 
 // What a flag is about (ADR-0047; the second stage's kinds from TAYFA and
-// EVENT on).
+// EVENT on, T-59's from POLL on).
 type ModerationTargetType int32
 
 const (
@@ -340,6 +340,11 @@ const (
 	ModerationTargetType_MODERATION_TARGET_TYPE_DAILY_ITEM     ModerationTargetType = 11
 	// The home page countdown's title; its target_id is the tayfa's.
 	ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN ModerationTargetType = 12
+	// A tayfa poll's options (field "option", in order); target_id is the
+	// poll's (T-59).
+	ModerationTargetType_MODERATION_TARGET_TYPE_POLL ModerationTargetType = 13
+	// A Soru-Cevap tag's name (T-59).
+	ModerationTargetType_MODERATION_TARGET_TYPE_TAG ModerationTargetType = 14
 )
 
 // Enum value maps for ModerationTargetType.
@@ -358,6 +363,8 @@ var (
 		10: "MODERATION_TARGET_TYPE_EVENT_QUESTION",
 		11: "MODERATION_TARGET_TYPE_DAILY_ITEM",
 		12: "MODERATION_TARGET_TYPE_HOME_COUNTDOWN",
+		13: "MODERATION_TARGET_TYPE_POLL",
+		14: "MODERATION_TARGET_TYPE_TAG",
 	}
 	ModerationTargetType_value = map[string]int32{
 		"MODERATION_TARGET_TYPE_UNSPECIFIED":       0,
@@ -373,6 +380,8 @@ var (
 		"MODERATION_TARGET_TYPE_EVENT_QUESTION":    10,
 		"MODERATION_TARGET_TYPE_DAILY_ITEM":        11,
 		"MODERATION_TARGET_TYPE_HOME_COUNTDOWN":    12,
+		"MODERATION_TARGET_TYPE_POLL":              13,
+		"MODERATION_TARGET_TYPE_TAG":               14,
 	}
 )
 
@@ -4803,7 +4812,7 @@ func (*UnblockDomainResponse) Descriptor() ([]byte, []int) {
 type ModerationText struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The field: name, description, title, body, note, url, make, model,
-	// color, nickname, label, attribution.
+	// color, nickname, label, attribution, option.
 	Field         string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
 	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7207,7 +7216,7 @@ const file_tayfam_core_v1_admin_proto_rawDesc = "" +
 	"\x19MODERATION_CATEGORY_DRUGS\x10\x02\x12\x1e\n" +
 	"\x1aMODERATION_CATEGORY_SEXUAL\x10\x03\x12\x1f\n" +
 	"\x1bMODERATION_CATEGORY_WEAPONS\x10\x04\x12\x1d\n" +
-	"\x19MODERATION_CATEGORY_OTHER\x10\x05*\x96\x04\n" +
+	"\x19MODERATION_CATEGORY_OTHER\x10\x05*\xd7\x04\n" +
 	"\x14ModerationTargetType\x12&\n" +
 	"\"MODERATION_TARGET_TYPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cMODERATION_TARGET_TYPE_TAYFA\x10\x01\x12 \n" +
@@ -7222,7 +7231,9 @@ const file_tayfam_core_v1_admin_proto_rawDesc = "" +
 	"%MODERATION_TARGET_TYPE_EVENT_QUESTION\x10\n" +
 	"\x12%\n" +
 	"!MODERATION_TARGET_TYPE_DAILY_ITEM\x10\v\x12)\n" +
-	"%MODERATION_TARGET_TYPE_HOME_COUNTDOWN\x10\f*|\n" +
+	"%MODERATION_TARGET_TYPE_HOME_COUNTDOWN\x10\f\x12\x1f\n" +
+	"\x1bMODERATION_TARGET_TYPE_POLL\x10\r\x12\x1e\n" +
+	"\x1aMODERATION_TARGET_TYPE_TAG\x10\x0e*|\n" +
 	"\x12ModerationDecision\x12#\n" +
 	"\x1fMODERATION_DECISION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bMODERATION_DECISION_CLEARED\x10\x01\x12 \n" +

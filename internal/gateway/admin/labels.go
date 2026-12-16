@@ -215,6 +215,10 @@ func label(v any) string {
 			return "Günlük"
 		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN:
 			return "Ana sayfa geri sayımı"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_POLL:
+			return "Anket seçenekleri"
+		case corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAG:
+			return "Soru-Cevap etiketi"
 		}
 	case corev1.LegalHoldTarget:
 		return legalHoldTargetLabel(x)
@@ -337,6 +341,8 @@ func textFieldLabel(field string) string {
 		return "Seçenek"
 	case "attribution":
 		return "Kaynak"
+	case "option":
+		return "Seçenek"
 	}
 	return field
 }

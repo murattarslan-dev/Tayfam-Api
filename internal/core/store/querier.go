@@ -162,9 +162,11 @@ type Querier interface {
 	AdminLockTayfa(ctx context.Context, id pgtype.UUID) (AdminLockTayfaRow, error)
 	AdminLockTayfaDiscover(ctx context.Context, tayfaID pgtype.UUID) (string, error)
 	AdminMemberRole(ctx context.Context, arg AdminMemberRoleParams) (AdminMemberRoleRow, error)
-	// İkinci aşamanın hedef türlerinin güncel metni (ADR-0047 ek): hedef
+	// İkinci aşamanın ve T-59'un hedef türlerinin güncel metni (ADR-0047 ek): hedef
 	// başına alan alan bir satır. Satırı olmayan hedef kalıcı silinmiştir.
 	// `deleted`: hedef silinmiş ya da geri çekilmiş (metni boşalmış olabilir).
+	// Tayfa anketi: seçenek başına bir satır, sıralı (T-59). Anket değişmez.
+	// Soru-Cevap etiketi (T-59); etiket kalıcı silinir, silinmiş hali yoktur.
 	AdminModerationTargetTexts(ctx context.Context, arg AdminModerationTargetTextsParams) ([]AdminModerationTargetTextsRow, error)
 	AdminRejectDiscover(ctx context.Context, arg AdminRejectDiscoverParams) (int64, error)
 	// Platform yönetim paneli (issue #104 2. aşama, ADR-0008). Yalnızca

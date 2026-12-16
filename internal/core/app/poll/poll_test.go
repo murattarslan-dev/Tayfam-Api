@@ -767,3 +767,29 @@ func TestListPaging(t *testing.T) {
 	_, _, err = e.svc.List(ctx, c.member, c.tayfa, "x", 0, "")
 	field(t, "bozuk etkinlik", err, "event_id")
 }
+
+// TestTermCheck (T-59; ADR-0047 "Ek: anket seçenekleri ve Soru-Cevap
+// etiketleri"): a poll whose option matches a term is opened (never
+// refused) with one open flag on the poll in its tayfa; a poll without a
+// match has none. The question is not checked (only the options are).
+func TestTermCheck(t *testing.T) {
+	e := setup(t)
+	c := e.crew(t)
+	e.exec(t, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	open := func(poll id.ID) int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = 'poll' AND target_id = $1 AND tayfa_id = $2 AND event_id IS NULL AND status = 'open'`, poll.PG(), c.tayfa.PG())
+	}
+	flagged := e.open(t, c, c.member, CreateInput{Options: []string{"Elma", "P0rtakal", "Portakal suyu"}, ClientRequestID: id.New().String()})
+	if len(flagged.Options) != 3 {
+		t.Fatalf("anket açılmadı: %+v", flagged)
+	}
+	plain := e.open(t, c, c.member, CreateInput{Options: []string{"Elma", "Armut"}, ClientRequestID: id.New().String()})
+	question := e.open(t, c, c.member, CreateInput{Question: "Portakal mı?", Options: []string{"Evet", "Hayır"}, ClientRequestID: id.New().String()})
+	if open(flagged.ID) != 1 || open(plain.ID) != 0 || open(question.ID) != 0 {
+		t.Fatalf("işaretler: %d %d %d", open(flagged.ID), open(plain.ID), open(question.ID))
+	}
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags WHERE target_id = $1 AND categories = ARRAY['other']`, flagged.ID.PG()); n != 1 {
+		t.Fatalf("kategori: %d", n)
+	}
+}

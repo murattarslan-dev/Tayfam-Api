@@ -4,7 +4,8 @@
 // A tayfa's name and description, an event's title and description and,
 // since the second stage, core's other free texts (questions and answers,
 // library items, materials, garage vehicles, guest nicknames, free vote
-// options, event questions, daily items, the home countdown's title) are
+// options, event questions, daily items, the home countdown's title) and,
+// since T-59, a tayfa poll's options and Soru-Cevap's free tags are
 // checked against the term list (moderation_terms) when they are written.
 // A match never blocks the write: it opens (or adds to) the target's flag
 // in moderation_flags, which the platform panel reviews like a report. The
@@ -230,7 +231,9 @@ func matches(kind string, term, words []string, joined string) bool {
 // Target kinds (moderation_flags.target_type). TargetTayfa and TargetEvent
 // are the first stage's (a tayfa's name and description, an event's title
 // and description); the others are the second stage's free texts (ADR-0047
-// "Ek: ikinci aşama"). Only the first two hide anything from Keşfet.
+// "Ek: ikinci aşama"); TargetPoll and TargetTag came with T-59 (ADR-0047
+// "Ek: anket seçenekleri ve Soru-Cevap etiketleri"). Only the first two hide
+// anything from Keşfet.
 const (
 	TargetTayfa           = "tayfa"
 	TargetEvent           = "event"
@@ -244,6 +247,8 @@ const (
 	TargetEventQuestion   = "event_question"
 	TargetDailyItem       = "daily_item"     // text, attribution
 	TargetHomeCountdown   = "home_countdown" // the countdown's title; its ID is the tayfa's
+	TargetPoll            = "poll"           // a tayfa poll's options; the poll is the target
+	TargetTag             = "tag"            // a Soru-Cevap tag's name
 )
 
 // FlagTargetGone is the status of an open flag closed by the retention job

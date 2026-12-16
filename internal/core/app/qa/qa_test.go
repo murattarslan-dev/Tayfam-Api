@@ -973,3 +973,48 @@ func TestTermCheck(t *testing.T) {
 		t.Fatalf("yeni gövde işaretlenmedi: %d", n)
 	}
 }
+
+// TestTagTermCheck (T-59; ADR-0047 "Ek: anket seçenekleri ve Soru-Cevap
+// etiketleri"): a new tag whose name matches a term is created (never
+// refused) with an open flag on the tag in its tayfa, whether it comes with
+// a new question or an edit. A tag's name does not change, so reusing an
+// existing tag does not flag it again; the question's own text is checked
+// on its own (TestTermCheck).
+func TestTagTermCheck(t *testing.T) {
+	e := setup(t)
+	c := e.crew(t)
+	_, err := e.pool.Exec(ctx, `INSERT INTO moderation_terms (id, term, match, category) VALUES ($1, 'portakal', 'word', 'other')`, id.New().PG())
+	must(t, err)
+	tagID := func(name string) id.ID {
+		t.Helper()
+		var u pgtype.UUID
+		must(t, e.pool.QueryRow(ctx, `SELECT id FROM tags WHERE tayfa_id = $1 AND name_normalized = $2`, c.tayfa.PG(), name).Scan(&u))
+		return id.ID(u.Bytes)
+	}
+	flags := func(kind string, target id.ID) int {
+		return e.count(t, `SELECT count(*) FROM moderation_flags
+			WHERE target_type = $1 AND target_id = $2 AND tayfa_id = $3 AND event_id IS NULL`, kind, target.PG(), c.tayfa.PG())
+	}
+	q := e.ask(t, c, c.member, "Ne zaman toplanır?", "", "Portakal", "Bahçe")
+	if len(q.Tags) != 2 {
+		t.Fatalf("etiketler: %+v", q.Tags)
+	}
+	portakal, bahce := tagID("portakal"), tagID("bahçe")
+	if flags("tag", portakal) != 1 || flags("tag", bahce) != 0 || flags("question", q.ID) != 0 {
+		t.Fatalf("işaretler: %d %d %d", flags("tag", portakal), flags("tag", bahce), flags("question", q.ID))
+	}
+	_, err = e.pool.Exec(ctx, `UPDATE moderation_flags SET status = 'cleared', decided_at = now() WHERE target_id = $1`, portakal.PG())
+	must(t, err)
+
+	// Reused by another question: not checked again.
+	e.ask(t, c, c.member2, "Hangi ayda toplanır?", "", "PORTAKAL")
+	if n := e.count(t, `SELECT count(*) FROM moderation_flags WHERE target_id = $1 AND status = 'open'`, portakal.PG()); n != 0 {
+		t.Fatalf("var olan etiket yeniden işaretlendi: %d", n)
+	}
+	// A new tag in an edit is checked.
+	_, err = e.svc.UpdateQuestion(ctx, c.member, c.tayfa, q.ID, UpdateQuestionInput{Fields: []string{FieldTags}, Tags: []string{"Bahçe", "portakal bahçesi"}})
+	must(t, err)
+	if n := flags("tag", tagID("portakal bahçesi")); n != 1 {
+		t.Fatalf("düzenlemedeki yeni etiket işaretlenmedi: %d", n)
+	}
+}
