@@ -42,15 +42,22 @@ type env struct {
 
 func setup(t *testing.T) *env {
 	t.Helper()
+	return setupAt(t, nil)
+}
+
+// setupAt is setup with every service on the clock now (nil: time.Now),
+// so that tests bound to the Istanbul day do not depend on the wall clock.
+func setupAt(t *testing.T, now func() time.Time) *env {
+	t.Helper()
 	d := dbtest.Open(t, "core", coredb.Migrations())
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	tf, err := tayfa.New(tayfa.Config{Pool: d.App, Log: log})
+	tf, err := tayfa.New(tayfa.Config{Pool: d.App, Log: log, Now: now})
 	must(t, err)
-	ev, err := event.New(event.Config{Pool: d.App, Log: log})
+	ev, err := event.New(event.Config{Pool: d.App, Log: log, Now: now})
 	must(t, err)
-	ms, err := membership.New(membership.Config{Pool: d.App, JoinLimiter: allowAll{}})
+	ms, err := membership.New(membership.Config{Pool: d.App, JoinLimiter: allowAll{}, Now: now})
 	must(t, err)
-	svc, err := New(Config{Pool: d.App, Log: log, Tayfas: tf, Events: ev, Memberships: ms})
+	svc, err := New(Config{Pool: d.App, Log: log, Now: now, Tayfas: tf, Events: ev, Memberships: ms})
 	must(t, err)
 	return &env{pool: d.App, admin: d.Admin, svc: svc, tayfas: tf, events: ev, members: ms}
 }

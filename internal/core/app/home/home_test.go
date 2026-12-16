@@ -50,9 +50,38 @@ func must(t *testing.T, err error) {
 
 func setup(t *testing.T) *env {
 	t.Helper()
+	return setupAt(t, nil)
+}
+
+// clock is a fixed time that a test moves by hand.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+// istanbulAt returns the instant of the given Europe/Istanbul wall time.
+func istanbulAt(t *testing.T, year int, month time.Month, day, hour, minute int) time.Time {
+	t.Helper()
+	loc, err := time.LoadLocation("Europe/Istanbul")
+	must(t, err)
+	return time.Date(year, month, day, hour, minute, 0, 0, loc).UTC()
+}
+
+// istanbulToday returns hour:minute of today's Europe/Istanbul date.
+func istanbulToday(t *testing.T, hour, minute int) time.Time {
+	t.Helper()
+	loc, err := time.LoadLocation("Europe/Istanbul")
+	must(t, err)
+	y, m, d := time.Now().In(loc).Date()
+	return istanbulAt(t, y, m, d, hour, minute)
+}
+
+// setupAt is setup with the home page's clock now (nil: time.Now), so that
+// tests bound to the Istanbul year do not depend on the wall clock.
+func setupAt(t *testing.T, now func() time.Time) *env {
+	t.Helper()
 	d := dbtest.Open(t, "core", coredb.Migrations())
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	fw, err := component.New(component.Config{Pool: d.App, Log: log})
+	fw, err := component.New(component.Config{Pool: d.App, Log: log, Now: now})
 	must(t, err)
 	tayfas, err := tayfa.New(tayfa.Config{Pool: d.App, Log: log})
 	must(t, err)
@@ -375,9 +404,11 @@ func (e *env) stat(t *testing.T, tf id.ID, year int32, metric string, v float64,
 }
 
 func TestData(t *testing.T) {
-	e := setup(t)
+	// Midday of today: "this year" never changes during the test (T-68).
+	c := &clock{t: istanbulToday(t, 12, 0)}
+	e := setupAt(t, c.now)
 	tf, admin := e.newTayfa(t)
-	year := int32(localday.Today(time.Now()).Year()) //nolint:gosec // a year fits
+	year := int32(localday.Today(c.t).Year()) //nolint:gosec // a year fits
 	e.stat(t, tf, year, "events", 6, 6)
 	e.stat(t, tf, year, "trash_pickup.weight", 120.5, 3)
 	e.stat(t, tf, year, "birding.sightings.distinct_species", 84, 9)
@@ -386,7 +417,7 @@ func TestData(t *testing.T) {
 
 	items, err := e.svc.Layout(ctx, admin, tf)
 	must(t, err)
-	at := time.Now().Add(72 * time.Hour).UTC().Truncate(time.Second)
+	at := c.t.Add(72 * time.Hour).Truncate(time.Second)
 	in := inputs(items, "upcoming", "stats", "goal", "countdown", "log_summary")
 	for i := range in {
 		switch in[i].Key {
@@ -464,6 +495,53 @@ func TestData(t *testing.T) {
 	}
 }
 
+// "This year" is the Europe/Istanbul year: at 23:59 on 31 December it is
+// still the old year; at 00:00 in Istanbul, while UTC is still on 31
+// December, it is the new one (T-68).
+func TestDataNewYear(t *testing.T) {
+	year := localday.Today(time.Now()).Year()
+	c := &clock{t: istanbulAt(t, year, time.December, 31, 23, 59)}
+	e := setupAt(t, c.now)
+	tf, admin := e.newTayfa(t)
+	old, next := int32(year), int32(year+1) //nolint:gosec // a year fits
+	e.stat(t, tf, old, "events", 6, 6)
+	e.stat(t, tf, old, "trash_pickup.weight", 80, 2)
+	e.stat(t, tf, next, "events", 1, 1)
+	e.stat(t, tf, next, "trash_pickup.weight", 120, 3)
+
+	items, err := e.svc.Layout(ctx, admin, tf)
+	must(t, err)
+	in := inputs(items, "stats", "goal")
+	for i := range in {
+		if in[i].Key == home.KeyGoal {
+			in[i].Config = home.Config{Goal: &home.GoalConfig{Metric: "trash_pickup.weight", Target: 100}}
+		}
+	}
+	_, err = e.svc.Set(ctx, admin, tf, in)
+	must(t, err)
+
+	check := func(when string, wantYear int32, events, weight float64, reached bool) {
+		t.Helper()
+		d, err := e.svc.Data(ctx, admin, tf, home.KeyStats)
+		must(t, err)
+		if s := d.Stats; s == nil || s.Year != wantYear || s.Values[0] != (home.MetricValue{Metric: "events", Value: events, Events: int32(events)}) {
+			t.Fatalf("%s istatistik: %+v", when, d.Stats)
+		}
+		d, err = e.svc.Data(ctx, admin, tf, home.KeyGoal)
+		must(t, err)
+		if g := d.Goal; g == nil || g.Year != wantYear || g.Value != weight || g.Reached != reached {
+			t.Fatalf("%s hedef: %+v", when, d.Goal)
+		}
+	}
+	check("31 Aralık 23:59", old, 6, 80, false)
+
+	c.t = istanbulAt(t, year+1, time.January, 1, 0, 0)
+	if c.t.Year() != year {
+		t.Fatalf("UTC yılı da değişti: %s", c.t)
+	}
+	check("1 Ocak 00:00", next, 1, 120, true)
+}
+
 // celebrated writes an event of typ with an announced celebration naming
 // who.
 func (e *env) celebrated(t *testing.T, tf id.ID, typ, title string, start time.Time, who ...id.ID) id.ID {
@@ -481,10 +559,12 @@ func (e *env) celebrated(t *testing.T, tf id.ID, typ, title string, start time.T
 }
 
 func TestChampions(t *testing.T) {
-	e := setup(t)
+	// The test and the service read the same instant, so "this year" is the
+	// same for both even at the turn of the year (T-68).
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	e := setupAt(t, (&clock{t: now}).now)
 	tf, admin := e.newTayfa(t)
 	other, _ := e.newTayfa(t)
-	now := time.Now().UTC()
 	u1, u2 := id.New(), id.New()
 
 	recent := e.celebrated(t, tf, cupType, "Kupa", now.Add(-48*time.Hour), u1, u2)
