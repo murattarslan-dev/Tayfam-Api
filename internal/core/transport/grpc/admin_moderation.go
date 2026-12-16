@@ -40,6 +40,8 @@ var moderationTargetTypes = map[string]corev1.ModerationTargetType{
 	moderation.TargetEventQuestion:   corev1.ModerationTargetType_MODERATION_TARGET_TYPE_EVENT_QUESTION,
 	moderation.TargetDailyItem:       corev1.ModerationTargetType_MODERATION_TARGET_TYPE_DAILY_ITEM,
 	moderation.TargetHomeCountdown:   corev1.ModerationTargetType_MODERATION_TARGET_TYPE_HOME_COUNTDOWN,
+	moderation.TargetPoll:            corev1.ModerationTargetType_MODERATION_TARGET_TYPE_POLL,
+	moderation.TargetTag:             corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAG,
 }
 
 var moderationDecisions = map[string]corev1.ModerationDecision{

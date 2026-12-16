@@ -100,7 +100,7 @@ func (s *Service) CreateQuestion(ctx context.Context, user, tayfa id.ID, in Crea
 				return err
 			}
 		}
-		tagIDs, err := ensureTags(ctx, q, tayfa, tags)
+		tagIDs, err := ensureTags(ctx, w, tayfa, tags)
 		if err != nil {
 			return err
 		}
@@ -280,7 +280,7 @@ func (s *Service) UpdateQuestion(ctx context.Context, user, tayfa, question id.I
 			}
 		}
 		if set[FieldTags] {
-			ok, err := replaceTags(ctx, q, tayfa, question, tags)
+			ok, err := replaceTags(ctx, w, tayfa, question, tags)
 			if err != nil {
 				return err
 			}

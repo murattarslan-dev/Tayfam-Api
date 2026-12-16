@@ -31,6 +31,16 @@ func (f *fakeCore) ListModerationFlags(ctx context.Context, _ *corev1.ListModera
 		Texts:        []*corev1.ModerationText{{Field: "make", Text: "Anadol"}, {Field: "note", Text: "Portakal rengi araba"}},
 		MatchedTerms: []string{"portakal"}, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
 	}, {
+		// A tayfa poll's options (T-59).
+		FlagId: termID, TayfaId: tayfaID, TayfaName: f.tayfaName, TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_POLL, TargetId: termID,
+		Categories:   []corev1.ModerationCategory{corev1.ModerationCategory_MODERATION_CATEGORY_OTHER},
+		Texts:        []*corev1.ModerationText{{Field: "option", Text: "Portakal bahçesi"}, {Field: "option", Text: "Elma bahçesi"}},
+		MatchedTerms: []string{"portakal"}, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
+	}, {
+		// A purged Soru-Cevap tag (T-59).
+		FlagId: termID, TayfaId: tayfaID, TayfaName: f.tayfaName, TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_TAG,
+		TargetId: termID, TargetDeleted: true, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
+	}, {
 		// A purged target.
 		FlagId: termID, TayfaId: tayfaID, TayfaName: f.tayfaName, TargetType: corev1.ModerationTargetType_MODERATION_TARGET_TYPE_QUESTION,
 		TargetId: termID, TargetDeleted: true, CreateTime: timestamppb.Now(), UpdateTime: timestamppb.Now(),
@@ -74,7 +84,8 @@ func TestModerationPage(t *testing.T) {
 	w := e.do(e.page("/moderasyon"))
 	body := w.Body.String()
 	for _, want := range []string{"Portakal toplama", "Kumar/bahis", "<code>portakal</code>", "İçinde geçen", "Silah", "Kelime filtresi",
-		"Garaj aracı", "<dt>Marka</dt><dd>Anadol</dd>", "Portakal rengi araba", `href="/kullanicilar/` + tayfaID + `"`, "Soru", "içerik artık yok"} {
+		"Garaj aracı", "<dt>Marka</dt><dd>Anadol</dd>", "Portakal rengi araba", `href="/kullanicilar/` + tayfaID + `"`, "Soru", "içerik artık yok",
+		"Anket seçenekleri", "<dt>Seçenek</dt><dd>Portakal bahçesi</dd>", "<dt>Seçenek</dt><dd>Elma bahçesi</dd>", "Soru-Cevap etiketi"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sayfada %q yok", want)
 		}

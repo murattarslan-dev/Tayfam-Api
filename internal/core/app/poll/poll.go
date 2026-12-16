@@ -47,6 +47,7 @@ import (
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/access"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -228,6 +229,13 @@ func (s *Service) Create(ctx context.Context, user, tayfa id.ID, in CreateInput)
 			}); err != nil {
 				return fmt.Errorf("anket seçeneği: %w", err)
 			}
+		}
+		// The options go through the term check (T-59; ADR-0047 "Ek: anket
+		// seçenekleri ve Soru-Cevap etiketleri"); a match never refuses the
+		// poll. A poll does not change once opened, so this is its only
+		// check.
+		if err := moderation.Check(ctx, q, moderation.Target{Tayfa: tayfa, Kind: moderation.TargetPoll, ID: pid}, c.now, options...); err != nil {
+			return err
 		}
 		if err := txn.TouchTayfa(ctx, q, tayfa, c.now); err != nil {
 			return err

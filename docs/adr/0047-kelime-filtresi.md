@@ -149,7 +149,8 @@ Bütün öğeyi yeniden yazan güncellemelerde yalnızca **değişen** metinler
 kontrol edilir (`moderation.Changed`): ilk aşamadaki kural gibi, panelin
 "sorun yok" dediği metin başka bir alan değişince yeniden işaretlenmez.
 Soru-Cevap'ın serbest etiketleri ve anket (poll) seçenekleri bu aşamada
-yoktur (görev tanımındaki listede değillerdi).
+yoktur (görev tanımındaki listede değillerdi). **Güncel hali:** aşağıdaki
+"Ek: anket seçenekleri ve Soru-Cevap etiketleri" (T-59).
 
 ### Tablo (core, migration 00072)
 
@@ -232,6 +233,38 @@ sürdükçe kuyrukta ya da kapalı haliyle kalır, bekletme bitince sonraki
 yönlendirmeleri (`/sikayetler/{id}/kanit-fotografi`, `/mesaj-fotografi`)
 eklendi. Sözleşme testi artık iki yönlüdür: yönlendiricinin kaydettiği her
 sayfa ve değişiklik sözleşmede de bulunmalıdır.
+
+## Ek: anket seçenekleri ve Soru-Cevap etiketleri (2026-12-16; issue #416, T-59, migration 00078)
+
+İkinci aşamanın dışında kalan iki serbest metin aynı kuralla eklendi:
+yazıldıkları transaction'da `moderation.Check`, eşleşme yazmayı reddetmez,
+işaret panel kuyruğuna düşer, Keşfet'e etkisi yoktur.
+
+| Hedef türü | Metin | Bağlam | Ne zaman |
+|---|---|---|---|
+| `poll` | tayfa anketinin seçenekleri (hedef anketin kendisi) | tayfa | anket açılırken |
+| `tag` | Soru-Cevap etiketinin adı | tayfa | etiket ilk oluşturulurken (yeni soru ya da düzenleme) |
+
+- **Anket:** açıldıktan sonra değişmez; bütün seçenekleri tek işarettir
+  (`target_id` = anket). Anketin isteğe bağlı etkinlik bağlantısı işarete
+  bağlam olarak yazılmaz (`event_id` boş): etkinlik kalıcı silinince
+  bağlantı boşalır, anket kalır. Panel seçenekleri sırasıyla `option`
+  alanı olarak gösterir; silinmiş anket "Silindi" görünür. Anketin
+  **sorusu** kontrol edilmez (görev tanımı yalnızca seçenekleri sayar; açık
+  soru olarak platform sahibine bırakıldı).
+- **Etiket:** adı değişmez; yalnızca yeni oluşturulan etiket kontrol edilir,
+  var olan etiketin başka soruda kullanılması yeniden işaretlemez (ilk
+  aşamadaki "yalnızca yazılan metin" kuralı). Panel adını `name` alanı
+  olarak gösterir. Etiket kalıcı silinir (moderatör `DeleteTag`); açık
+  işareti bir sonraki günlük çalışmada `target_gone` olur.
+- **Tablo:** `moderation_flags_target_type` CHECK'ine `poll` ve `tag`
+  eklendi; `moderation_flags_target` CHECK'inin "tayfa zorunlu, etkinlik
+  yok" kolu ikisine de uyar. Foreign key yoktur (çok biçimli hedef); tayfa
+  kalıcı silinince cascade, hedef tek başına silinince `target_gone`
+  (yukarıdaki saklama eki). Kişi ve metin kopyası tutulmaz.
+- **Panel:** `ModerationTargetType`'a `POLL` ve `TAG` eklendi (geriye
+  uyumlu). Kararın denetim kaydı işaretin tayfasını hedef gösterir. Panel
+  arayüzü yalnızca Türkçedir; istemciye yeni metin gerekmez.
 
 ## Değerlendirilen alternatifler
 

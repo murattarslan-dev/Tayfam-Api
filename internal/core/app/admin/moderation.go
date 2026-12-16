@@ -235,7 +235,7 @@ type targetItem struct {
 	owner   id.ID
 }
 
-// targetTexts reads the current text of the second stage's targets in
+// targetTexts reads the current text of the second stage's (and T-59's) targets in
 // rows; a target without rows is gone.
 func (s *Service) targetTexts(ctx context.Context, rows []store.AdminListModerationFlagsRow) (map[targetKey]targetItem, error) {
 	var p store.AdminModerationTargetTextsParams
@@ -250,6 +250,8 @@ func (s *Service) targetTexts(ctx context.Context, rows []store.AdminListModerat
 		moderation.TargetEventQuestion:   &p.EventQuestionIds,
 		moderation.TargetDailyItem:       &p.DailyItemIds,
 		moderation.TargetHomeCountdown:   &p.HomeCountdownIds,
+		moderation.TargetPoll:            &p.PollIds,
+		moderation.TargetTag:             &p.TagIds,
 	}
 	for _, l := range lists {
 		*l = []pgtype.UUID{}

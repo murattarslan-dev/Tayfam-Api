@@ -268,6 +268,17 @@ FROM tayfa_daily_items d WHERE d.id = ANY($9::uuid[])
 UNION ALL
 SELECT 'home_countdown', w.tayfa_id, 'title', coalesce(w.config ->> 'title', ''), NOT w.enabled, NULL
 FROM tayfa_home_widgets w WHERE w.widget_key = 'countdown' AND w.tayfa_id = ANY($10::uuid[])
+UNION ALL
+SELECT po.target_type, po.target_id, po.field, po.body, po.deleted, po.owner_id FROM (
+  SELECT 'poll'::text AS target_type, p.id AS target_id, 'option'::text AS field, o.text AS body,
+         p.deleted_at IS NOT NULL AS deleted, NULL::uuid AS owner_id
+  FROM polls p JOIN poll_options o ON o.poll_id = p.id
+  WHERE p.id = ANY($11::uuid[])
+  ORDER BY p.id, o.position
+) po
+UNION ALL
+SELECT 'tag', g.id, 'name', g.name, false, NULL
+FROM tags g WHERE g.id = ANY($12::uuid[])
 `
 
 type AdminModerationTargetTextsParams struct {
@@ -281,6 +292,8 @@ type AdminModerationTargetTextsParams struct {
 	EventQuestionIds   []pgtype.UUID
 	DailyItemIds       []pgtype.UUID
 	HomeCountdownIds   []pgtype.UUID
+	PollIds            []pgtype.UUID
+	TagIds             []pgtype.UUID
 }
 
 type AdminModerationTargetTextsRow struct {
@@ -292,9 +305,11 @@ type AdminModerationTargetTextsRow struct {
 	OwnerID    pgtype.UUID
 }
 
-// İkinci aşamanın hedef türlerinin güncel metni (ADR-0047 ek): hedef
+// İkinci aşamanın ve T-59'un hedef türlerinin güncel metni (ADR-0047 ek): hedef
 // başına alan alan bir satır. Satırı olmayan hedef kalıcı silinmiştir.
 // `deleted`: hedef silinmiş ya da geri çekilmiş (metni boşalmış olabilir).
+// Tayfa anketi: seçenek başına bir satır, sıralı (T-59). Anket değişmez.
+// Soru-Cevap etiketi (T-59); etiket kalıcı silinir, silinmiş hali yoktur.
 func (q *Queries) AdminModerationTargetTexts(ctx context.Context, arg AdminModerationTargetTextsParams) ([]AdminModerationTargetTextsRow, error) {
 	rows, err := q.db.Query(ctx, adminModerationTargetTexts,
 		arg.QuestionIds,
@@ -307,6 +322,8 @@ func (q *Queries) AdminModerationTargetTexts(ctx context.Context, arg AdminModer
 		arg.EventQuestionIds,
 		arg.DailyItemIds,
 		arg.HomeCountdownIds,
+		arg.PollIds,
+		arg.TagIds,
 	)
 	if err != nil {
 		return nil, err
@@ -352,6 +369,8 @@ WHERE id IN (
         WHEN 'daily_item' THEN EXISTS (SELECT 1 FROM tayfa_daily_items x WHERE x.id = f.target_id)
         WHEN 'home_countdown' THEN EXISTS (SELECT 1 FROM tayfa_home_widgets x
                                            WHERE x.tayfa_id = f.target_id AND x.widget_key = 'countdown')
+        WHEN 'poll' THEN EXISTS (SELECT 1 FROM polls x WHERE x.id = f.target_id)
+        WHEN 'tag' THEN EXISTS (SELECT 1 FROM tags x WHERE x.id = f.target_id)
         ELSE true
       END
       AND NOT legal_hold_blocks(f.target_id, f.tayfa_id)

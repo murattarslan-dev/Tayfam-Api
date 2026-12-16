@@ -11,6 +11,7 @@ import (
 
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/authz"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/moderation"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/txn"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/store"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -63,11 +64,15 @@ func requireTag(ctx context.Context, q *store.Queries, tayfa, tag id.ID) error {
 
 // ensureTags returns the IDs of names in tayfa, in order, creating the
 // missing ones. The tayfa row is locked (write), so two questions cannot
-// create the same tag or pass the limit together.
-func ensureTags(ctx context.Context, q *store.Queries, tayfa id.ID, names []tagName) ([]id.ID, error) {
+// create the same tag or pass the limit together. A new tag's name goes
+// through the term check (T-59; ADR-0047 "Ek: anket seçenekleri ve
+// Soru-Cevap etiketleri"); a match never refuses the write. A tag's name
+// does not change, so an existing tag is not checked again.
+func ensureTags(ctx context.Context, w writer, tayfa id.ID, names []tagName) ([]id.ID, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
+	q := w.q
 	norms := make([]string, 0, len(names))
 	for _, n := range names {
 		norms = append(norms, n.normalized)
@@ -103,6 +108,9 @@ func ensureTags(ctx context.Context, q *store.Queries, tayfa id.ID, names []tagN
 			if err := q.CreateTag(ctx, store.CreateTagParams{ID: tid.PG(), TayfaID: tayfa.PG(), Name: n.name, NameNormalized: n.normalized}); err != nil {
 				return nil, fmt.Errorf("etiket: %w", err)
 			}
+			if err := checkTerms(ctx, w, tayfa, moderation.TargetTag, tid, n.name); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, tid)
 	}
@@ -121,12 +129,13 @@ func setTags(ctx context.Context, q *store.Queries, tayfa, question id.ID, tags 
 
 // replaceTags makes names the question's tags; changed is false when they
 // already were.
-func replaceTags(ctx context.Context, q *store.Queries, tayfa, question id.ID, names []tagName) (changed bool, err error) {
+func replaceTags(ctx context.Context, w writer, tayfa, question id.ID, names []tagName) (changed bool, err error) {
+	q := w.q
 	cur, err := q.ListQuestionTags(ctx, store.ListQuestionTagsParams{TayfaID: tayfa.PG(), QuestionIds: []pgtype.UUID{question.PG()}})
 	if err != nil {
 		return false, fmt.Errorf("soru etiketleri: %w", err)
 	}
-	ids, err := ensureTags(ctx, q, tayfa, names)
+	ids, err := ensureTags(ctx, w, tayfa, names)
 	if err != nil {
 		return false, err
 	}
