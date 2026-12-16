@@ -5,7 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/apperr"
+	"github.com/murattarslan-dev/tayfam-api/internal/core/app/localday"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/notify"
 	"github.com/murattarslan-dev/tayfam-api/internal/core/app/social"
 	"github.com/murattarslan-dev/tayfam-api/internal/platform/id"
@@ -18,6 +21,22 @@ func nowIn(title string, recipients ...id.ID) Input {
 	in.Event.StartsAt, in.Event.EndsAt, in.Event.StartsNow = time.Time{}, time.Time{}, true
 	in.NowRecipients = recipients
 	return in
+}
+
+// clock is a fixed time that a test moves by hand.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+// istanbulClock returns a clock at hour:minute of today's Europe/Istanbul
+// date (the day the broadcast counter uses, localday). Today's date keeps
+// the clock near the database's now().
+func istanbulClock(t *testing.T, hour, minute int) *clock {
+	t.Helper()
+	loc, err := time.LoadLocation("Europe/Istanbul")
+	must(t, err)
+	y, m, d := time.Now().In(loc).Date()
+	return &clock{t: time.Date(y, m, d, hour, minute, 0, 0, loc).UTC()}
 }
 
 // score gives the friends a and b a friendship score.
@@ -68,7 +87,9 @@ func (e *env) nowNotices(t *testing.T) [][]id.ID {
 }
 
 func TestNowBroadcast(t *testing.T) {
-	e := setup(t)
+	// Midday: the two broadcasts of the day never fall on two Istanbul days
+	// (T-68).
+	e := setupAt(t, istanbulClock(t, 12, 0).now)
 	org := id.New()
 	plain := e.friend(t, org)
 	off := e.friend(t, org)
@@ -159,6 +180,59 @@ func TestNowBroadcast(t *testing.T) {
 	// The database refuses a third too.
 	if _, err := e.pool.Exec(ctx, `UPDATE now_notification_counters SET sent = 3 WHERE subject_id = $1`, org.PG()); err == nil {
 		t.Fatal("yayın sayacı sınırı aşıldı")
+	}
+}
+
+// The daily broadcast limit follows the Istanbul day: two before midnight,
+// a third refused at 23:59, and a new day's broadcast at 00:00 (T-68).
+func TestNowBroadcastMidnight(t *testing.T) {
+	c := istanbulClock(t, 23, 58)
+	e := setupAt(t, c.now)
+	org := id.New()
+	f := e.friend(t, org)
+	broadcast := func(title string) (Result, error) {
+		t.Helper()
+		return e.svc.Create(ctx, org, nowIn(title, f))
+	}
+	finish := func(r Result) {
+		t.Helper()
+		_, err := e.events.Finish(ctx, org, r.Tayfa.ID, r.Event.ID)
+		must(t, err)
+	}
+	sent := func(day time.Time) int {
+		t.Helper()
+		return e.count(t, `SELECT coalesce(sum(sent), 0) FROM now_notification_counters WHERE scope = 'user' AND subject_id = $1 AND day = $2`,
+			org.PG(), pgtype.Date{Time: localday.Today(day), Valid: true})
+	}
+	first := c.t
+
+	// 23:58 and 23:59.
+	for _, title := range []string{"Batak", "Okey"} {
+		r, err := broadcast(title)
+		must(t, err)
+		finish(r)
+		c.t = c.t.Add(time.Minute)
+	}
+	// 23:59:30: still the same day, so the third is refused.
+	c.t = first.Add(90 * time.Second)
+	_, err := broadcast("Tavla")
+	wantErr(t, "23:59'daki üçüncü yayın", err, apperr.ErrNowBroadcastLimit)
+
+	// 00:00: a new Istanbul day, a new counter.
+	c.t = first.Add(2 * time.Minute)
+	if localday.Today(c.t).Equal(localday.Today(first)) {
+		t.Fatalf("saat gece yarısını geçmedi: %s", c.t)
+	}
+	_, err = broadcast("Tavla")
+	must(t, err)
+	if got := e.nowNotices(t); len(got) != notify.NowBroadcastsPerDay+1 {
+		t.Fatalf("şimdi bildirimi = %d, beklenen %d", len(got), notify.NowBroadcastsPerDay+1)
+	}
+	if n := sent(first); n != notify.NowBroadcastsPerDay {
+		t.Errorf("dünün sayacı = %d", n)
+	}
+	if n := sent(c.t); n != 1 {
+		t.Errorf("bugünün sayacı = %d", n)
 	}
 }
 
