@@ -1,0 +1,167 @@
+# Gece yedeği (ADR-0052): her gün 02.00'de (İstanbul) üç veritabanının
+# pg_dump'ı alınır, age ile şifrelenir ve R2'deki private bucket'a
+# yedek/tayfam-<tarih>.tar.age adıyla yüklenir; 30 günden eskiler silinir.
+# Elle çalıştırma ve geri yükleme: docs/runbooks/yedek.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: yedek
+  labels: { app.kubernetes.io/name: yedek, app.kubernetes.io/part-of: tayfam }
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Europe/Istanbul
+  concurrencyPolicy: Forbid
+  # Sunucu 02.00'de kapalıysa açılınca (6 saate kadar) yine çalışır.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: yedek, app.kubernetes.io/part-of: tayfam }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          # Her döküm kendi container'ında, yalnızca kendi veritabanının
+          # sahip parolasıyla alınır (ADR-0015). Biri düşerse yükleme başlamaz.
+          # Image, Postgres cluster'ınınkiyle aynıdır (deploy/base/postgres.yaml);
+          # ana sürüm yükseltmesinde birlikte değiştirilir.
+          initContainers:
+            - name: dump-identity
+              image: &pg ghcr.io/cloudnative-pg/postgis:18.6-3.7.0-202611030856-standard-trixie@sha256:adb255e84c710de32b5c04fefdfe549336ced2775d7060a3a1973561f18cc7de
+              command: &dump
+                - sh
+                - -ec
+                - |
+                  umask 077
+                  pg_dump --format=custom --no-password --file="/yedek/$PGDATABASE.dump"
+                  pg_restore --list "/yedek/$PGDATABASE.dump" > /dev/null
+              env:
+                - { name: PGHOST, value: tayfam-pg-rw }
+                - { name: PGSSLMODE, value: require }
+                - { name: PGDATABASE, value: identity }
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: identity-db, key: username }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: identity-db, key: password }
+              resources: &res
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 256Mi }
+              securityContext: &sec
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts: &vol
+                - { name: yedek, mountPath: /yedek }
+            - name: dump-core
+              image: *pg
+              command: *dump
+              env:
+                - { name: PGHOST, value: tayfam-pg-rw }
+                - { name: PGSSLMODE, value: require }
+                - { name: PGDATABASE, value: core }
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: core-db, key: username }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: core-db, key: password }
+              resources: *res
+              securityContext: *sec
+              volumeMounts: *vol
+            - name: dump-chat
+              image: *pg
+              command: *dump
+              env:
+                - { name: PGHOST, value: tayfam-pg-rw }
+                - { name: PGSSLMODE, value: require }
+                - { name: PGDATABASE, value: chat }
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: chat-db, key: username }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: chat-db, key: password }
+              resources: *res
+              securityContext: *sec
+              volumeMounts: *vol
+          # Veritabanı parolası yoktur; yalnızca şifreler ve yükler.
+          containers:
+            - name: yukle
+              image: ghcr.io/murattarslan-dev/tayfam-core
+              args: ["backup"]
+              envFrom:
+                - configMapRef: { name: tayfam-env }
+              env:
+                - { name: BACKUP_DIR, value: /yedek }
+                # prod'un age açık anahtarı (.sops.yaml ile aynı; gizli değil).
+                # Özel anahtar platform sahibinin parola yöneticisindedir.
+                - { name: BACKUP_AGE_RECIPIENT, value: age1exdxmtqa7tqg3zckqywllzfnx3apqgntgqtvzxxv3ee0lplursws4pnwtz }
+                - name: MEDIA_R2_ACCOUNT_ID
+                  valueFrom:
+                    secretKeyRef: { name: core-r2, key: account-id }
+                - name: MEDIA_R2_BUCKET
+                  valueFrom:
+                    secretKeyRef: { name: core-r2, key: bucket }
+                - name: MEDIA_R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: { name: core-r2, key: access-key-id }
+                - name: MEDIA_R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: { name: core-r2, key: secret-access-key }
+              resources: *res
+              securityContext: *sec
+              volumeMounts: *vol
+          volumes:
+            - name: yedek
+              emptyDir: { sizeLimit: 4Gi }
+---
+# yedek → Postgres ve internet 443 (R2; core-egress-r2 ile aynı daraltma).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: yedek
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: yedek }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: tayfam-pg }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# Postgres'e giriş izni (deploy/base/networkpolicies.yaml "postgres" kuralına ek).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-yedek
+spec:
+  podSelector:
+    matchLabels: { cnpg.io/cluster: tayfam-pg }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: yedek }
+      ports:
+        - { protocol: TCP, port: 5432 }

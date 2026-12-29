@@ -152,6 +152,32 @@ func (c *Client) PresignPut(key, contentType string, size int64, ttl time.Durati
 	}, nil
 }
 
+// Put uploads exactly size bytes of body as key, replacing an existing
+// object. The request is a presigned PUT, so the storage refuses another
+// length or type. A size mismatch or a cut connection is an error and leaves
+// no object. Config.HTTP's timeout covers the whole upload.
+func (c *Client) Put(ctx context.Context, key, contentType string, size int64, body io.Reader) error {
+	p, err := c.PresignPut(key, contentType, size, time.Hour)
+	if err != nil {
+		return err
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodPut, p.URL, io.NopCloser(body))
+	if err != nil {
+		return errors.New("objstore: put: istek kurulamadı")
+	}
+	r.ContentLength = size
+	r.Header.Set("Content-Type", contentType)
+	resp, err := c.http.Do(r)
+	if err != nil {
+		return fmt.Errorf("objstore: put: %w", transportError(err))
+	}
+	defer drain(resp)
+	if resp.StatusCode != http.StatusOK {
+		return &StatusError{Op: "put", Code: resp.StatusCode}
+	}
+	return nil
+}
+
 // PresignGet returns a GET link for key valid for ttl.
 func (c *Client) PresignGet(key string, ttl time.Duration) (Presigned, error) {
 	if !validKey(key) || ttl <= 0 {

@@ -64,10 +64,10 @@ if ./scripts/check-secret-refs.sh prod >/dev/null 2>&1; then fail "secret'sız p
 ./scripts/check-secret-refs.sh dev cloudflared-token >/dev/null || fail "dev secret'ları eksik görünüyor"
 
 # 7) prod'un tüm secret'ları (sahte) oluşunca liste yazılır ve kontrol geçer.
-#    chat-fcm (ADR-0019) ve core-r2 (ADR-0020) isteğe bağlıdır (optional: true);
-#    yokken de geçer.
+#    chat-fcm (ADR-0019) isteğe bağlıdır (optional: true); yokken de geçer.
+#    core-r2, prod'da gece yedeği için zorunludur (ADR-0052).
 for n in identity-signing-key identity-db core-db chat-db identity-app-db core-app-db \
-  chat-app-db identity-birthdate-key chat-message-key cloudflared-token; do
+  chat-app-db identity-birthdate-key chat-message-key cloudflared-token core-r2; do
   fake "deploy/apps/prod/secrets/$n.sops.yaml" "$n" "$prod_rcpt"
 done
 write_secret_list prod >/dev/null || fail "prod listesi yazılamadı"
