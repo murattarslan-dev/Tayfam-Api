@@ -3,6 +3,7 @@
 //
 //	core           runs the service
 //	core migrate   applies database migrations and exits (init container)
+//	core backup    encrypts the database dumps and uploads them (CronJob, ADR-0052)
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 	_ "time/tzdata" // series time zones: the same IANA database in every image (issue #51)
 
@@ -70,6 +72,13 @@ const joinCodeAttemptsPerHour = 10
 const joinQRAttemptsPerMinute = 5
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == backupCommand {
+		if err := runBackup(); err != nil {
+			fmt.Fprintf(os.Stderr, "core %s: %v\n", backupCommand, err)
+			os.Exit(1)
+		}
+		return
+	}
 	service.MainWithMigrations("core", coredb.Migrations(), setup)
 }
 
