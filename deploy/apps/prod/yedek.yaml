@@ -44,6 +44,14 @@ spec:
                 - -ec
                 - |
                   umask 077
+                  # k3s yeni pod'un ağ iznini birkaç saniye geç uygular; o arada
+                  # bağlantı reddedilir. En çok ~2 dakika beklenir.
+                  n=0
+                  until pg_isready -q -t 3; do
+                    n=$((n + 1))
+                    [ "$n" -lt 60 ] || { echo "Postgres'e ulaşılamadı" >&2; exit 1; }
+                    sleep 2
+                  done
                   pg_dump --format=custom --no-password --file="/yedek/$PGDATABASE.dump"
                   pg_restore --list "/yedek/$PGDATABASE.dump" > /dev/null
               env:
