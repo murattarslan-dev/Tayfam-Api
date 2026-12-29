@@ -89,6 +89,8 @@ başka bir node'a kod ve manifest değişmeden taşınabilmeli.
   harf dönüşümleri ("İ" ↔ "i", "I" ↔ "ı") doğru çalışır.
 - Yedekler Barman Cloud ile Cloudflare R2'ye alınır: sürekli WAL arşivi ve
   günlük tam yedek, 30 gün saklama. Her ortamın yedek bucket'ı ayrıdır.
+  *Güncelleme 2026-12-29:* bunun yerine günlük şifreli `pg_dump`
+  ([ADR-0052](0052-gunluk-veritabani-yedegi.md)).
 - Geri yükleme en az bir kez dev ortamında denenir ve adımları runbook'a
   yazılır.
 

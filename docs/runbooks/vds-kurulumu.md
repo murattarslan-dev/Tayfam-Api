@@ -511,11 +511,8 @@ Panel açık olmalı (adım g.3'ün PR'ı birleşmiş ve sürümle dağıtılmı
 
 Prod ilk gerçek kullanıcı verisini almadan önce (ADR-0006, ADR-0010, ADR-0011):
 
-- [ ] **Postgres yedekleri:** Barman Cloud → Cloudflare R2, prod'a ayrı
-      bucket ve yalnızca yedek yazabilen anahtar (ADR-0011 madde 11), sürekli
-      WAL arşivi + günlük tam yedek, 30 gün saklama; `postgres`
-      NetworkPolicy'sine R2 çıkışı. **Şu an prod yedeksizdir**: VDS veya
-      disk kaybında veri geri gelmez.
+- [ ] **Postgres yedekleri:** her gece 02.00'de şifreli döküm → R2
+      ([yedek.md](yedek.md), ADR-0052). İlk çalışması doğrulanınca işaretlenir.
 - [ ] Yedekten geri yükleme en az bir kez denenmiş ve runbook'a yazılmış
       (ADR-0006, ADR-0011 ilke 7).
 - [ ] ADR-0010 "Pilot öncesi esneme": platform sahibinin ikinci bir emrine

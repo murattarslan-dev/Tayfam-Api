@@ -89,8 +89,7 @@ ONAY='-c tayfam.ortam=prod -c tayfam.onay=PROD-SIFIRLA'
 
 ## 1. Yedek
 
-Prod'da henüz Barman yedeği yoktur ([VDS kurulumu](vds-kurulumu.md),
-"Pilot öncesi şartlar"). Sıfırlamadan önce üç veritabanının `pg_dump`'ı
+Gece yedeği ([yedek.md](yedek.md)) son 24 saati kapsamayabilir. Sıfırlamadan önce üç veritabanının `pg_dump`'ı
 VDS'e alınır. Döküm kişisel veri içerir (test hesapları): yalnızca senin
 okuyabileceğin bir dizine yazılır ve doğrulamadan sonra silinir.
 
