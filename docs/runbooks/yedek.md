@@ -9,9 +9,13 @@ anahtarıyla şifrelidir.
 ```sh
 IS=yedek-elle-$(date +%s)
 kubectl -n tayfam-prod create job --from=cronjob/yedek "$IS"
-kubectl -n tayfam-prod wait --for=condition=complete --timeout=10m "job/$IS"
+sleep 60; kubectl -n tayfam-prod get "job/$IS"
 kubectl -n tayfam-prod logs "job/$IS" -c yukle   # "yedek yüklendi" ve boyutu
 ```
+
+Yüklenmediyse hangi dökümde düştüğü: `kubectl -n tayfam-prod get pods -l
+app.kubernetes.io/name=yedek`, sonra o pod için `logs <pod> -c dump-identity`
+(ya da `dump-core`, `dump-chat`).
 
 Gece çalışmalarının durumu: `kubectl -n tayfam-prod get cronjob,jobs`.
 Aynı gün ikinci çalışma o günün dosyasını yeniler.
