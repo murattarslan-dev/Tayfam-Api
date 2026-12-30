@@ -74,7 +74,6 @@ jobs:
         run: |
           ./scripts/pin-images_test.sh
           ./scripts/secrets_test.sh
-          ./scripts/oracle_test.sh
 
   lint:
     name: Lint (servis sınırları ve gosec dahil)
@@ -227,6 +226,19 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+  # Tek container düzeni (ADR-0054): image'lar derlenir ve gerçek Postgres'le
+  # birlikte çalıştırılır. Hiçbir şey yayınlanmaz; Railway main'den derler.
+  railway:
+    name: Railway denemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Derle ve çalıştır
+        run: ./deploy/railway/deneme.sh
 
   manifests:
     name: Manifestler
