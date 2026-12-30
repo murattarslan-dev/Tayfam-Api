@@ -1,6 +1,7 @@
 # ADR-0053: prod'un Oracle Always Free (ARM) sunucusuna taşınması
 
-- **Durum:** Önerildi (PR'ı platform sahibi birleştirince "Kabul edildi")
+- **Durum:** Yerini [ADR-0054](0054-railway-tek-container.md) aldı (2026-12-30:
+  Oracle hesabı açılamadı). Çok mimarili image'lar kaldı, taşıma betiği silindi.
 - **Tarih:** 2026-12-30
 - **Karar veren:** Murat Arslan (2026-12-30 sohbeti: barındırma maliyeti 0 TL)
 - **Değiştirdiği:** [ADR-0006](0006-dagitim-ve-ortamlar.md) "İki aşamalı
