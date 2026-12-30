@@ -1,6 +1,6 @@
 # ADR-0052: Günlük şifreli veritabanı yedeği (pg_dump → R2)
 
-- **Durum:** Önerildi (PR'ı platform sahibi birleştirince "Kabul edildi")
+- **Durum:** Kabul edildi (2026-12-29)
 - **Tarih:** 2026-12-29
 - **Karar veren:** Murat Arslan (2026-12-29 sohbeti: yedek repodan kurulsun,
   R2'ye "tayfam" adıyla, her gece 02.00'de)
