@@ -40,5 +40,7 @@ if q postgres > /dev/null 2>&1; then echo "superuser ağdan girebiliyor" >&2; ex
 # Dökümler alınabiliyor mu (yükleme R2 bilgisi olmadan bilerek düşer).
 out=$(docker run --rm --network $n --env-file "$d/db.env" $n-yedek 2>&1) && { echo "yedek R2'siz başarılı görünüyor" >&2; exit 1; }
 grep -q 'R2 erişim bilgisi yok' <<< "$out" || { echo "$out" >&2; exit 1; }
+# R2'ye TLS ile bağlanmak için kök sertifikalar gerekir.
+docker run --rm --entrypoint grep $n-yedek -q 'BEGIN CERTIFICATE' /etc/ssl/certs/ca-certificates.crt
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $n-pg $n-tek
 echo "railway: tamam"
